@@ -5,7 +5,7 @@
 // cache.addAll падает целиком, SW не устанавливается, и браузер
 // не считает приложение устанавливаемым (ярлык открывается во вкладке).
 
-const CACHE_NAME = 'fitguide-v2.00';
+const CACHE_NAME = 'fitguide-v2.01';
 
 const STATIC_ASSETS = [
   './',
