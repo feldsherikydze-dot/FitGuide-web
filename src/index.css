@@ -208,21 +208,21 @@ img, svg, video, canvas {
 .fg-wk-input {
   width: 100%;
   padding: 12px 12px 10px;
-  border: 1px solid var(--color-outline);
+  border: 1px solid var(--p-outline);
   border-radius: 16px;
   background: transparent;
   color: var(--color-text-main);
   outline: none;
 }
 .fg-wk-input:focus {
-  border-color: var(--p-labels);
-  box-shadow: 0 0 0 1px var(--p-labels);
+  border-color: var(--p-outline);
+  box-shadow: 0 0 0 1px var(--p-outline);
 }
 
 /* Главное действие экрана — акцент палитры (A), как accentButton() в WorkoutActivity. */
 .fg-wk-main {
   height: 52px;
-  border-radius: 26px;
+  border-radius: 12px;
   background: var(--p-outline);
   color: var(--p-on-outline);
   font-size: 16px;
@@ -232,7 +232,7 @@ img, svg, video, canvas {
 
 .fg-wk-accent {
   height: 52px;
-  border-radius: 26px;
+  border-radius: 12px;
   background: var(--p-outline);
   color: var(--p-on-outline);
   font-size: 16px;
@@ -242,10 +242,10 @@ img, svg, video, canvas {
 
 /* Обычная кнопка MaterialButton: заливка (B), обводка (A), надпись (D). */
 .fg-wk-outline {
-  min-height: 46px;
+  min-height: 52px;
   padding: 0 16px;
   border: 1px solid var(--p-outline);
-  border-radius: 23px;
+  border-radius: 12px;
   background: var(--p-labels);
   color: var(--p-labels-text);
   font-size: 14px;
