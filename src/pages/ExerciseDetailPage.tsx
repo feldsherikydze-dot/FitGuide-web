@@ -3,7 +3,7 @@
 // описание, биомеханика, программа, ошибки, советы и техника выполнения.
 
 import { useMemo } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useExercises } from '../hooks/useExercises';
 import { humanMuscle, isBasicExercise, ratingStars, ratingText } from '../core/exercises';
 import { VIDEO_SOURCES, videoSearchUrl } from '../core/videoLinks';
@@ -23,9 +23,12 @@ function blend(from: string, to: string, t: number): string {
 
 export function ExerciseDetailPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { exerciseId = '' } = useParams();
   const { exercises, muscleGroups, loading } = useExercises();
   const ex = exercises.find(e => e.id === exerciseId);
+  // Карточку открыли из идущей тренировки: вторую сессию отсюда не запускаем.
+  const fromWorkout = !!(location.state as { fromWorkout?: boolean } | null)?.fromWorkout;
 
   const circle = slotColor('circleIcons');
   const labels = slotColor('labelsButtons');
@@ -114,9 +117,11 @@ export function ExerciseDetailPage() {
           {typeText}
         </div>
 
-        <button onClick={train} className="fg-btn fg-btn-primary w-full h-[52px]">
-          Тренироваться
-        </button>
+        {!fromWorkout && (
+          <button onClick={train} className="fg-btn fg-btn-primary w-full h-[52px]">
+            Тренироваться
+          </button>
+        )}
 
         {/* Оборудование */}
         <div className="rounded-[18px] p-[18px]" style={cardStyle}>

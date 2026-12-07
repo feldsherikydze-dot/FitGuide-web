@@ -45,6 +45,9 @@ function fmt(sec: number): string {
   return `${m}:${String(r).padStart(2, '0')}`;
 }
 
+/** Метка «вернуться в эту тренировку» после просмотра карточки упражнения. */
+const RESUME_WORKOUT_KEY = 'fitguide_web_resume_workout';
+
 /** «90 сек», «2 мин», «1:30» → секунды. */
 function parseRest(v: string | undefined, fallback = 90): number {
   if (!v) return fallback;
@@ -190,7 +193,38 @@ export function WorkoutPage() {
     // Свежий список из стора: в StrictMode эффект вызывается дважды, и
     // замыкание с прошлым рендером создало бы сессию-двойник.
     const current = useCoachStore.getState().sessions;
-    // Тренировка «с нуля» всегда начинается заново: у неё нет сохранённого дня программы.
+    // Вернулись из карточки упражнения, открытой из «своей» тренировки, —
+    // продолжаем тот же черновик, а не начинаем заново.
+    const resumeId = sessionStorage.getItem(RESUME_WORKOUT_KEY);
+    if (adHoc && resumeId) {
+      const valid = current.find(s =>
+        s.id === resumeId && s.durationSec == null
+        && Date.now() - s.ts < 12 * 3600 * 1000
+        && s.items.length === daySlots.length
+        && s.items.every((it, i) => it.exercise === daySlots[i].exercise));
+      if (valid) {
+        sessionStorage.removeItem(RESUME_WORKOUT_KEY);
+        setSession(valid);
+        return;
+      }
+      sessionStorage.removeItem(RESUME_WORKOUT_KEY);
+    }
+    // Тренировка «с нуля» всегда начинается заново: у неё нет сохранённого
+    // дня программы. Исключение — пустой черновик, созданный только что:
+    // первый запуск может перезагрузить страницу (service worker забирает
+    // контроль), и без этого правила в журнале появляется двойник.
+    if (adHoc) {
+      const twin = current.find(s =>
+        s.programId === programId && s.dayTitle === dayTitle
+        && s.durationSec == null && !s.startedAt
+        && Date.now() - s.ts < 2 * 60 * 1000
+        && s.items.length === daySlots.length
+        && s.items.every((it, i) => it.exercise === daySlots[i].exercise && it.sets === 0));
+      if (twin) {
+        setSession(twin);
+        return;
+      }
+    }
     if (!adHoc) {
       // Только незавершённый черновик: законченную тренировку того же дня
       // переиспользовать нельзя, иначе повтор дня перезапишет журнал.
@@ -216,17 +250,21 @@ export function WorkoutPage() {
 
   const restLeft = restEnd === null ? 0 : Math.max(0, Math.ceil((restEnd - Date.now()) / 1000));
 
-  // Отдых закончился — переходим к следующему упражнению, если текущее закрыто.
+  // Отдых закончился. Как WorkoutSession.finishRest() в APK: между подходами
+  // остаёмся на упражнении (следующий подход по той же кнопке), между
+  // упражнениями — переходим к ближайшему несделанному. Отдых в активное
+  // время подхода не входит, поэтому отсчёт стартует заново.
   useEffect(() => {
     if (restEnd === null || restPaused) return;
     if (Date.now() < restEnd) return;
     setRestEnd(null);
+    setRestPaused(false);
     playSignal('restOver');
-    if (!session || !day) return;
-    const it = session.items[idx];
-    const target = it?.targetSets || daySlots[idx]?.sets || 3;
-    if (it && it.sets >= target && idx + 1 < session.items.length) {
-      setIdx(idx + 1);
+    setStartRef.current = Date.now();
+    if (!session || !day || restKind !== 'ex') return;
+    const nxt = nextUnfinished(idx, session.items);
+    if (nxt >= 0) {
+      setIdx(nxt);
       setHintOpen(false);
       exStartRef.current = Date.now();
       setStartRef.current = Date.now();
@@ -425,8 +463,13 @@ export function WorkoutPage() {
   };
 
   const skipRest = () => {
+    const kind = restKind;
     setRestEnd(null);
-    if (!session) return;
+    setRestPaused(false);
+    // Пропуск отдыха не должен съедать подходы: между подходами остаёмся
+    // здесь, к следующему упражнению ведёт только отдых «после упражнения».
+    setStartRef.current = Date.now();
+    if (!session || kind !== 'ex') return;
     // Ведём к ближайшему несделанному, а не к соседу по списку: сосед может
     // быть уже закрыт, если упражнение пропустили и вернулись к нему.
     const nxt = nextUnfinished(idx);
@@ -1116,11 +1159,20 @@ export function WorkoutPage() {
               Откроется подборка по названию упражнения.
             </div>
             {exercise?.id ? (
-              <a href={`#/exercise/${exercise.id}`} target="_blank" rel="noopener noreferrer"
-                className="inline-block mt-3 text-[13px] font-semibold underline"
+              <button
+                onClick={() => {
+                  // Остаёмся в приложении: в PWA ссылка с target=_blank уводила
+                  // в браузер и теряла открытую тренировку.
+                  if (adHoc && session) {
+                    sessionStorage.setItem(RESUME_WORKOUT_KEY, session.id);
+                  }
+                  setHintOpen(false);
+                  navigate(`/exercise/${exercise.id}`, { state: { fromWorkout: true } });
+                }}
+                className="inline-block mt-3 text-left text-[13px] font-semibold underline"
                 style={{ color: 'var(--p-labels-text)' }}>
                 Открыть в базе упражнений
-              </a>
+              </button>
             ) : null}
           </div>
         </div>
