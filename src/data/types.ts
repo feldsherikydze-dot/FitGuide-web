@@ -270,6 +270,12 @@ export interface CoachState {
   activeProgramId: string | null;
   prevProgramId: string | null;
   activeSince: number | null;
+  /**
+   * Дата старта каждой программы: id → timestamp. Нужна, чтобы переключение
+   * программы в тренере не обнуляло её неделю и круг (как в Android 1.76).
+   * activeSince остаётся датой текущей программы.
+   */
+  programSince: Record<string, number>;
   coachPath: 'own' | 'coach';
   coachProgramId: string | null;
   programPhase: string;

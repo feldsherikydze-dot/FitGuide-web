@@ -147,6 +147,7 @@ const initialCoachState: CoachState = {
   activeProgramId: null,
   prevProgramId: null,
   activeSince: null,
+  programSince: {},
   coachPath: 'own',
   coachProgramId: null,
   programPhase: '',
@@ -192,7 +193,17 @@ export const useCoachStore = create<CoachSlice>()(
   persist(
     (set, get) => ({
       ...initialCoachState,
-      setActiveProgram: (id) => set({ activeProgramId: id, activeSince: id ? Date.now() : null }),
+      setActiveProgram: (id) => set((st) => {
+        const programSince = { ...(st.programSince ?? {}) };
+        // Уходя с текущей программы, запоминаем её дату старта — иначе
+        // возврат на неё начинал бы неделю и круг с нуля (как было до 1.15.35).
+        if (st.activeProgramId && st.activeSince && st.activeSince > 0 && !programSince[st.activeProgramId]) {
+          programSince[st.activeProgramId] = st.activeSince;
+        }
+        const since = id ? (programSince[id] ?? Date.now()) : null;
+        if (id && since) programSince[id] = since;
+        return { activeProgramId: id, activeSince: since, programSince };
+      }),
       setPrevProgram: (id) => set({ prevProgramId: id }),
       setCoachPath: (path) => set({ coachPath: path }),
       setCoachProgram: (id) => set({ coachProgramId: id }),

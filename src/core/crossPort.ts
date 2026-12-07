@@ -158,6 +158,7 @@ function convertCoach(g: Record<string, Encoded>): CoachState {
     activeProgramId: active || null,
     prevProgramId: str(g, 'plan_prev_id') || null,
     activeSince: since > 0 ? since : null,
+    programSince: active && since > 0 ? { [active]: since } : {},
     coachPath: str(g, 'coach_path', 'own') === 'coach' ? 'coach' : 'own',
     coachProgramId: str(g, 'coach_program_id') || null,
     programPhase: str(g, 'plan_phase'),
