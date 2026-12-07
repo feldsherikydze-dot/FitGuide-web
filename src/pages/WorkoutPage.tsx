@@ -8,11 +8,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Play } from 'lucide-react';
 import { useCoachStore, useProgramsStore, useOneRmStore, useProfileStore } from '../core/store';
 import { createSession, applyFeelProgression, loadFeel, setDelta, readinessScore, dayKey, estimateOneRepMax, planReps, replaceSlotIn, suggestWeight } from '../core/coach';
 import { playSignal } from '../core/signal';
 import { cardioDefaults, cardioMinutes, isCardioExercise, workLabel } from '../core/cardio';
+import { VIDEO_SOURCES, videoSearchUrl } from '../core/videoLinks';
 import { useExercises } from '../hooks/useExercises';
 import {
   REDFLAGS_ADVICE_BODY, REDFLAGS_ADVICE_TITLE, REDFLAGS_BODY, REDFLAGS_TITLE,
@@ -708,6 +709,13 @@ export function WorkoutPage() {
           style={{ color: 'var(--p-labels-text)' }}>
           {curItem.exercise}
         </h1>
+        <button
+          onClick={() => setHintOpen(true)}
+          className="mx-auto mt-2 flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12px] font-semibold"
+          style={{ borderColor: 'var(--p-outline)', color: 'var(--p-labels-text)' }}
+        >
+          <Play size={12} /> Техника · видео
+        </button>
         <div className="text-center pt-1 text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
           {warmup}
         </div>
@@ -833,7 +841,7 @@ export function WorkoutPage() {
           </button>
         </div>
 
-        {/* Заменить / рабочие веса / подсказка */}
+        {/* Заменить / рабочие веса */}
         <button onClick={() => setSwapOpen(true)} className="fg-wk-outline w-full mt-3">
           Заменить упражнение
         </button>
@@ -841,23 +849,6 @@ export function WorkoutPage() {
           style={timeMode ? { display: 'none' } : undefined}>
           Рабочие веса от 1ПМ
         </button>
-        <button onClick={() => setHintOpen(v => !v)} className="fg-wk-outline w-full mt-3">
-          {hintOpen ? 'Скрыть подсказку' : 'Подсказка по упражнению'}
-        </button>
-
-        {hintOpen && (
-          <div className="pt-2 text-[13px] space-y-1.5" style={{ color: 'var(--color-text-main)' }}>
-            <div>{exercise ? [exercise.target, ...(exercise.secondaryMuscles || [])].filter(Boolean).join(' · ') : curSlot.group}</div>
-            <div className="whitespace-pre-line">
-              {exercise?.steps?.length
-                ? exercise.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')
-                : (exercise?.description || '')}
-            </div>
-            {exercise?.mistakes?.length ? (
-              <div>Ошибки: {exercise.mistakes.join('; ')}</div>
-            ) : null}
-          </div>
-        )}
 
         <div className="h-6" />
       </div>
@@ -1082,6 +1073,55 @@ export function WorkoutPage() {
               </p>
             )}
             <button onClick={() => setWeightsOpen(false)} className="fg-wk-outline w-full mt-3">Закрыть</button>
+          </div>
+        </div>
+      )}
+      {/* ---------- Техника: шторка с видео ---------- */}
+      {hintOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-end justify-center"
+          onClick={() => setHintOpen(false)}>
+          <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-t-2xl p-5"
+            style={{ background: 'var(--p-labels)' }}
+            onClick={e => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="text-[18px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+                {curItem.exercise}
+              </h3>
+              <button onClick={() => setHintOpen(false)} className="text-[22px] leading-none px-1"
+                style={{ color: 'var(--color-text-secondary)' }} aria-label="Закрыть">×</button>
+            </div>
+            <div className="mt-2 text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
+              {exercise ? [exercise.target, ...(exercise.secondaryMuscles || [])].filter(Boolean).join(' · ') : curSlot?.group}
+            </div>
+            <div className="mt-3 whitespace-pre-line text-[14px] leading-snug" style={{ color: 'var(--color-text-main)' }}>
+              {exercise?.steps?.length
+                ? exercise.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')
+                : (exercise?.description || '')}
+            </div>
+            {exercise?.mistakes?.length ? (
+              <div className="mt-3 text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
+                Ошибки: {exercise.mistakes.join('; ')}
+              </div>
+            ) : null}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {VIDEO_SOURCES.map((s, i) => (
+                <a key={s.key} href={videoSearchUrl(s.key, curItem.exercise)}
+                  target="_blank" rel="noopener noreferrer"
+                  className={`fg-btn ${i === 0 ? 'fg-btn-primary' : 'fg-btn-ghost'} px-4 py-2.5`}>
+                  {s.label}
+                </a>
+              ))}
+            </div>
+            <div className="mt-2 text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
+              Откроется подборка по названию упражнения.
+            </div>
+            {exercise?.id ? (
+              <a href={`#/exercise/${exercise.id}`} target="_blank" rel="noopener noreferrer"
+                className="inline-block mt-3 text-[13px] font-semibold underline"
+                style={{ color: 'var(--p-labels-text)' }}>
+                Открыть в базе упражнений
+              </a>
+            ) : null}
           </div>
         </div>
       )}
