@@ -11,6 +11,7 @@
 
 import type { Program, Session, SessionItem, Checkin, CoachState, Phase, Day, Slot } from '../data/types';
 import { GOALS } from './goals';
+import { cardioDefaults, strengthDefaults } from './cardio';
 import { getString, setString } from './storage';
 import { newId } from './ids';
 
@@ -656,6 +657,10 @@ export function createSession(
 export function replaceSlotIn(
   program: Program | null, week: number, dayTitle: string, index: number,
   oldName: string, newName: string, newGroup?: string,
+  /** Новое упражнение — кардио? undefined — не знаем, режим слота не трогаем. */
+  newIsCardio?: boolean,
+  /** Цель программы: доза кардио по умолчанию. */
+  goal?: string,
 ): boolean {
   if (!program || !oldName || !newName || oldName === newName) return false;
   const phase = phaseForWeek(program, week);
@@ -671,6 +676,13 @@ export function replaceSlotIn(
   if (newGroup) slot.group = newGroup;
   // Стартовый вес старой техники к новой не относится: тренер предложит заново.
   slot.startWeight = 0;
+  // Режим слота меняем так же, как в APK (ProgramGenerator.replaceSlot):
+  // пришли в кардио — таймер и минуты, ушли из кардио — обычные повторы.
+  if (newIsCardio === true) {
+    Object.assign(slot, cardioDefaults(goal));
+  } else if (newIsCardio === false && (slot.workSec || 0) > 0) {
+    Object.assign(slot, strengthDefaults());
+  }
   return true;
 }
 

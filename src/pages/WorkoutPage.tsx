@@ -12,7 +12,7 @@ import { ChevronLeft } from 'lucide-react';
 import { useCoachStore, useProgramsStore, useOneRmStore, useProfileStore } from '../core/store';
 import { createSession, applyFeelProgression, loadFeel, setDelta, readinessScore, dayKey, estimateOneRepMax, planReps, replaceSlotIn, suggestWeight } from '../core/coach';
 import { playSignal } from '../core/signal';
-import { isCardioExercise, workLabel } from '../core/cardio';
+import { cardioDefaults, cardioMinutes, isCardioExercise, workLabel } from '../core/cardio';
 import { useExercises } from '../hooks/useExercises';
 import {
   REDFLAGS_ADVICE_BODY, REDFLAGS_ADVICE_TITLE, REDFLAGS_BODY, REDFLAGS_TITLE,
@@ -106,9 +106,14 @@ export function WorkoutPage() {
     const reps = searchParams.get('reps') || '10';
     const sets = parseInt(searchParams.get('sets') || '0', 10) || 3;
     const rest = searchParams.get('rest') || '';
-    const slots: Slot[] = adHocNames.map(name => ({
-      exercise: name, group: '', reps, rest, sets,
-    }));
+    const goal = profile?.goal;
+    // Кардио приходит и «своей тренировкой» (карточка упражнения, группы):
+    // без режима по времени оно просило вес и повторы. Доза — по цели профиля.
+    const slots: Slot[] = adHocNames.map(name => {
+      const base: Slot = { exercise: name, group: '', reps, rest, sets };
+      const ex = exercises.find(e => e.name === name);
+      return isCardioExercise(ex) ? { ...base, ...cardioDefaults(goal) } : base;
+    });
     return {
       id: 'adhoc', name: dayTitle, goal: '', level: '', daysPerWeek: 1, weeks: 1,
       createdAt: Date.now(),
@@ -118,12 +123,25 @@ export function WorkoutPage() {
       }],
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [adHoc, searchParams]);
+  }, [adHoc, searchParams, exercises, profile?.goal]);
 
   const storedProgram = getById(programId);
   const program = adHocProgram || storedProgram;
   const phase = program?.phases.find(p => week >= p.weekStart && week <= p.weekEnd);
   const day = adHoc ? adHocProgram?.phases[0].days[0] : phase?.days.find(d => d.title === dayTitle);
+
+  // Старые программы и «своя тренировка» могли сохранить кардио без workSec:
+  // приводим такие слоты к таймеру на лету, иначе экран просит вес и повторы.
+  // Те же дефолты, что в APK (Cardio.applyDefaults + WorkoutSession.build).
+  const daySlots = useMemo<Slot[]>(() => {
+    if (!day) return [];
+    return day.slots.map(s => {
+      if (s.workSec && s.workSec > 0) return s;
+      const ex = exercises.find(e => e.name === s.exercise);
+      return isCardioExercise(ex) ? { ...s, ...cardioDefaults(program?.goal) } : s;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day, exercises, program?.goal]);
 
   const [session, setSession] = useState<Session | null>(null);
   const [idx, setIdx] = useState(0);
@@ -177,13 +195,13 @@ export function WorkoutPage() {
       // переиспользовать нельзя, иначе повтор дня перезапишет журнал.
       const valid = current.find(s =>
         s.programId === programId && s.week === week && s.dayTitle === dayTitle
-        && s.items.length === day.slots.length && s.durationSec == null);
+        && s.items.length === daySlots.length && s.durationSec == null);
       if (valid) {
         setSession(valid);
         return;
       }
     }
-    const created = createSession(programId, week, dayTitle, program, day.slots, score, current);
+    const created = createSession(programId, week, dayTitle, program, daySlots, score, current);
     useCoachStore.getState().addSession(created);
     setSession(created);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -205,7 +223,7 @@ export function WorkoutPage() {
     playSignal('restOver');
     if (!session || !day) return;
     const it = session.items[idx];
-    const target = it?.targetSets || day.slots[idx]?.sets || 3;
+    const target = it?.targetSets || daySlots[idx]?.sets || 3;
     if (it && it.sets >= target && idx + 1 < session.items.length) {
       setIdx(idx + 1);
       setHintOpen(false);
@@ -223,13 +241,20 @@ export function WorkoutPage() {
 
   // ------------------------------------------------------------ данные
   const curItem = session?.items[idx];
-  const curSlot: Slot | undefined = day?.slots[idx];
-  const targetSets = curItem?.targetSets || curSlot?.sets || 3;
+  const rawSlot: Slot | undefined = day?.slots[idx];
+  const curSlot: Slot | undefined = daySlots[idx];
+  const exercise = exercises.find(e => e.name === curItem?.exercise);
+  // Кардио: даже без workSec (старая программа или «своя тренировка») идёт
+  // по таймеру, а не по весу и повторам. Доза — по цели программы.
+  const cardio = isCardioExercise(exercise);
+  const legacyCardio = cardio && !(rawSlot?.workSec && rawSlot.workSec > 0);
+  const workTotal = Math.max(0, curSlot?.workSec || (cardio ? cardioMinutes(program?.goal) * 60 : 0));
+  const timeMode = workTotal > 0;
+  // В старом слоте могло остаться 3 подхода «по 20 минут»: у кардио подход
+  // один, как в APK (Cardio.applyToItem).
+  const targetSets = legacyCardio ? 1 : (curItem?.targetSets || curSlot?.sets || 3);
   const doneSets = curItem?.sets || 0;
   const exerciseDone = doneSets >= targetSets;
-  // Кардио: слот с workSec идёт по таймеру, а не по счётчику повторов.
-  const workTotal = Math.max(0, curSlot?.workSec || 0);
-  const timeMode = workTotal > 0;
   const timerLeft = timerEnd === null ? 0 : Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
 
   // Время подхода вышло — сразу спрашиваем факт, как после таймера в APK.
@@ -259,8 +284,6 @@ export function WorkoutPage() {
     [session],
   );
 
-  const exercise = exercises.find(e => e.name === curItem?.exercise);
-
   /**
    * Отдых «между упражнениями» — не свойство слота в программе, а вопрос
    * «есть ли после этого ещё работа». Пропустил упражнение, дошёл до конца,
@@ -268,7 +291,7 @@ export function WorkoutPage() {
    * Возвращает индекс ближайшего несделанного или -1.
    */
   const nextUnfinished = (from: number, list = session?.items || []): number => {
-    const target = (i: number) => list[i].targetSets || day?.slots[i]?.sets || 3;
+    const target = (i: number) => list[i].targetSets || daySlots[i]?.sets || 3;
     for (let i = from + 1; i < list.length; i++) {
       if (list[i].sets < target(i)) return i;
     }
@@ -287,7 +310,7 @@ export function WorkoutPage() {
   // кнопка называется «Начать», а не «Подход выполнен».
   const started = begun || completedSets > 0 || !!session?.startedAt;
   const allDone = session
-    ? session.items.every((it, i) => it.sets >= (it.targetSets || day?.slots[i]?.sets || 3))
+    ? session.items.every((it, i) => it.sets >= (it.targetSets || daySlots[i]?.sets || 3))
     : false;
   const doneExercises = session ? session.items.filter(it => it.sets > 0).length : 0;
   const tonnage = session
@@ -305,13 +328,13 @@ export function WorkoutPage() {
   // Превью следующего упражнения — только на последнем подходе текущего,
   // ровно как nextPreview() в WorkoutActivity.
   const nextPreview = (doneSets === targetSets - 1 && nextIdx >= 0)
-    ? `Следующее упражнение: ${lineOf(session!.items[nextIdx], day?.slots[nextIdx])}`
+    ? `Следующее упражнение: ${lineOf(session!.items[nextIdx], daySlots[nextIdx])}`
     : '';
 
   const progressText = restEnd !== null
     ? (restKind === 'ex'
         ? (nextIdx >= 0
-            ? `Следующее упражнение: ${lineOf(session!.items[nextIdx], day?.slots[nextIdx])}`
+            ? `Следующее упражнение: ${lineOf(session!.items[nextIdx], daySlots[nextIdx])}`
             : 'Отдых между упражнениями')
         : 'Отдых между подходами')
     : `Подход ${doneSets} из ${targetSets}`;
@@ -370,7 +393,7 @@ export function WorkoutPage() {
     // План по времени — только если он реально задан в программе (workSec).
     // Раньше здесь подставлялось 40 с, и анализ показывал «план 100%» там,
     // где плана нет вовсе.
-    const plannedSec = Math.max(0, curSlot.workSec || 0);
+    const plannedSec = timeMode ? workTotal : 0;
     const facts = [...(session.setFacts || []), {
       exercise: curItem.exercise,
       feel,
@@ -559,7 +582,7 @@ export function WorkoutPage() {
       return;
     }
     if (!allDone) {
-      const i = session.items.findIndex((it, k) => it.sets < (it.targetSets || day?.slots[k]?.sets || 3));
+      const i = session.items.findIndex((it, k) => it.sets < (it.targetSets || daySlots[k]?.sets || 3));
       if (i >= 0) {
         setIdx(i);
         setHintOpen(false);
@@ -585,9 +608,13 @@ export function WorkoutPage() {
   const swapTo = (name: string) => {
     if (!session || !curItem) return;
     const oldName = curItem.exercise;
+    const fresh = exercises.find(e => e.name === name);
+    const oldEx = exercises.find(e => e.name === oldName);
+    const toCardio = isCardioExercise(fresh);
+    const fromCardio = isCardioExercise(oldEx);
     // Вес старой техники к новой не относится: подсказываем заново, как в APK
     // (WorkoutSession.swapTo сбрасывает вес и спрашивает тренера).
-    const suggested = suggestWeight({
+    const suggested = toCardio ? 0 : suggestWeight({
       sessions: coach.sessions,
       exercise: name,
       goal: program?.goal,
@@ -599,6 +626,12 @@ export function WorkoutPage() {
       ...curItem,
       exercise: name,
       weightKg: suggested,
+      // Кардио в замене сразу идёт по таймеру: минуты вместо повторов и один
+      // подход на дозу. Ушли из кардио — возвращаем обычный режим.
+      reps: toCardio
+        ? Math.max(1, Math.round(cardioMinutes(program?.goal)))
+        : (fromCardio ? 10 : curItem.reps),
+      targetSets: toCardio ? 1 : (fromCardio ? 3 : curItem.targetSets),
       sets: 0,
       feel: undefined,
       setFeels: [],
@@ -610,9 +643,9 @@ export function WorkoutPage() {
     // Замена в окне тренировки правит и программу: иначе к следующему разу
     // день снова предлагал прежнее упражнение (как в APK с 1.65).
     if (!adHoc && storedProgram) {
-      const fresh = exercises.find(e => e.name === name);
       const groupName = fresh ? (groupNameById()[fresh.muscleGroup] || '') : '';
-      if (replaceSlotIn(storedProgram, week, dayTitle, idx, oldName, name, groupName)) {
+      if (replaceSlotIn(storedProgram, week, dayTitle, idx, oldName, name, groupName,
+        fresh ? toCardio : undefined, program?.goal)) {
         savePrograms(programs.map(p => (p.id === storedProgram.id ? storedProgram : p)));
       }
     }
@@ -698,7 +731,7 @@ export function WorkoutPage() {
           <label className="fg-wk-field">
             <input
               type="number" min={0}
-              value={curItem.reps}
+              value={legacyCardio ? Math.max(1, Math.round(workTotal / 60)) : curItem.reps}
               onChange={e => patchItem({ reps: Math.max(0, parseInt(e.target.value, 10) || 0) })}
               className="fg-wk-input text-center font-mono text-[18px]"
             />
@@ -784,7 +817,7 @@ export function WorkoutPage() {
         {/* Калории — только когда тренировка уже началась, как shot.started */}
         {started && (
           <div className="text-center mt-2 text-[13px]" style={{ color: 'var(--p-labels-text)' }}>
-            {curSlot.workSec && curSlot.workSec > 0
+            {timeMode
               ? `Подходов: ${completedSets} · Повторов: ${session.items.reduce((n, it) => n + it.sets * it.reps, 0)} · Всего: ${kcalWorkout} ккал`
               : `Подход: ${kcalSet} ккал · Упражнение: ${kcalExercise} ккал · Тренировка: ${kcalWorkout} ккал`}
           </div>
