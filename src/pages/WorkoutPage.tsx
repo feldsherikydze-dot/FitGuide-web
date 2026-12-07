@@ -672,7 +672,7 @@ export function WorkoutPage() {
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg)' }}>
       {/* ---------- Шапка ---------- */}
-      <div className="flex items-center px-2">
+      <div className="flex items-center px-2 safe-top-1">
         <button onClick={() => setExitOpen(true)} className="w-12 h-12 flex items-center justify-center rounded-full active:bg-black/5"
           aria-label="Назад">
           <ChevronLeft size={26} style={{ color: 'var(--p-labels-text)' }} />

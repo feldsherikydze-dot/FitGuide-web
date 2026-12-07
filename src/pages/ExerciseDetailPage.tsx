@@ -92,7 +92,7 @@ export function ExerciseDetailPage() {
   return (
     <div className="max-w-2xl mx-auto w-full">
       {/* Шапка: назад + название (19sp, до 2 строк) */}
-      <div className="flex items-center px-2 py-1 w-full">
+      <div className="flex items-center px-2 pb-1 w-full safe-top-1">
         <button
           onClick={() => navigate(-1)}
           aria-label="Назад"

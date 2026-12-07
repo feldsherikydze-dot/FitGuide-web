@@ -144,7 +144,7 @@ export function OnboardingPage() {
 
   return (
     <div className="min-h-screen w-full max-w-full" style={{ background: 'var(--color-bg)' }}>
-      <div className="mx-auto w-full max-w-lg px-5 pt-6 pb-6">
+      <div className="mx-auto w-full max-w-lg px-5 pt-6 pb-6 safe-top-6">
         <h1 className="text-[28px] font-bold leading-tight" style={{ color: 'var(--p-labels-text)' }}>
           Знакомство
         </h1>

@@ -621,7 +621,7 @@ export function CoachOnboardingPage() {
 
   return (
     <div className="min-h-screen w-full max-w-full" style={{ background: 'var(--color-bg)' }}>
-      <div className="mx-auto w-full max-w-lg px-5 pt-5 pb-7">
+      <div className="mx-auto w-full max-w-lg px-5 pt-5 pb-7 safe-top-5">
         <div className="text-[12px] tracking-[0.06em]" style={{ color: 'var(--color-text-secondary)' }}>
           {`ЗНАКОМСТВО · ШАГ ${index + 1} ИЗ ${total}`}
         </div>

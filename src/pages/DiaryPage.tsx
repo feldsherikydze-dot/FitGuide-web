@@ -18,7 +18,7 @@ export function DiaryPage() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-4 w-full max-w-full">
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 safe-top-1">
         <button onClick={() => navigate(-1)} className="w-12 h-12 -ml-2 flex items-center justify-center rounded-full active:bg-black/5 flex-shrink-0"
           aria-label="Назад">
           <ChevronLeft size={26} style={{ color: 'var(--p-labels-text)' }} />

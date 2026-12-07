@@ -326,7 +326,7 @@ export function AssessmentPage() {
   return (
     <div className="max-w-2xl mx-auto w-full max-w-full">
       {/* Шапка шага — aStep + aBar + aTitle + aHint из activity_assessment.xml */}
-      <div className="px-5 pt-5">
+      <div className="px-5 pt-5 safe-top-5">
         <div className="text-[12px] tracking-[0.06em]" style={{ color: 'var(--color-text-secondary)' }}>
           Шаг {stepIndex + 1} из {STEPS.length}
         </div>

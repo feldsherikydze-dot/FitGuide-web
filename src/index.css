@@ -288,8 +288,14 @@ img, svg, video, canvas {
   opacity: 1;
 }
 
-.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
-.safe-top { padding-top: env(safe-area-inset-top); }
+/* Безопасные зоны iOS. В PWA (black-translucent) контент рисуется под
+   статус-баром, поэтому шапки сами добавляют отступ: иначе время и «остров»
+   перекрывают стрелку «назад». Цифра — базовый отступ сверх зоны. */
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.safe-top { padding-top: env(safe-area-inset-top, 0px); }
+.safe-top-1 { padding-top: calc(env(safe-area-inset-top, 0px) + 4px); }
+.safe-top-5 { padding-top: calc(env(safe-area-inset-top, 0px) + 20px); }
+.safe-top-6 { padding-top: calc(env(safe-area-inset-top, 0px) + 24px); }
 
 /* Зона ярлыков: без выделения текста и меню при долгом нажатии, но прокрутка остаётся */
 .fg-no-select {
