@@ -6,6 +6,11 @@ import { useMemo } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useExercises } from '../hooks/useExercises';
 import { humanMuscle, isBasicExercise, ratingStars, ratingText } from '../core/exercises';
+import { equipmentKind } from '../core/equipment';
+import { MuscleIcon } from '../components/MuscleIcon';
+import { EquipmentIcon } from '../components/EquipmentIcon';
+import { MovementPhases } from '../components/MovementPhases';
+import { movementArtId } from '../core/movement';
 import { VIDEO_SOURCES, videoSearchUrl } from '../core/videoLinks';
 import { slotColor, contrastOn, darken } from '../core/palette';
 
@@ -39,6 +44,11 @@ export function ExerciseDetailPage() {
     return g?.subgroups.find(s => s.id === ex.subgroup) || null;
   }, [ex, muscleGroups]);
 
+  const group = useMemo(
+    () => muscleGroups.find(g => g.id === ex?.muscleGroup),
+    [ex, muscleGroups],
+  );
+
   if (loading) {
     return <div className="text-center py-12 text-[var(--color-text-secondary)]">Загрузка базы упражнений…</div>;
   }
@@ -49,6 +59,8 @@ export function ExerciseDetailPage() {
   const basic = isBasicExercise(ex);
   const typeText = ex.exType || (basic ? 'Основное (базовое)' : 'Дополнительное (изолирующее)');
   const typeBg = blend(labels, circle, basic ? 1.0 : 0.6);
+  const equip = equipmentKind(ex.equipmentType);
+  const isCardio = group?.icon === 'cardio';
 
   const hasDescription = !!ex.description?.trim();
   const hasBiomech = !!ex.biomech?.trim() && ex.biomech !== ex.description;
@@ -123,15 +135,42 @@ export function ExerciseDetailPage() {
           </button>
         )}
 
-        {/* Оборудование */}
-        <div className="rounded-[18px] p-[18px]" style={cardStyle}>
-          <div style={labelStyle}>Оборудование</div>
-          <div className="mt-1.5 text-[15px]" style={{ color: 'var(--color-text-main)' }}>
-            {ex.equipment}
+        {/* Паспорт упражнения: карта мышц с подсветкой цели + схема снаряда.
+            Для кардио тела-карты нет — вместо неё сердце. */}
+        <div className="rounded-[18px] p-4 flex items-center gap-4" style={cardStyle}>
+          <div className="flex-shrink-0 flex items-center justify-center" style={{ width: 78, height: 100 }}>
+            {isCardio ? (
+              <EquipmentIcon name="cardio" size={54} style={{ color: 'var(--p-circle)' }} />
+            ) : (
+              <MuscleIcon name={group?.icon || 'legs'} height={100} />
+            )}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div style={labelStyle}>Снаряд</div>
+            <div className="mt-1.5 flex items-start gap-2">
+              <EquipmentIcon
+                name={equip}
+                size={24}
+                className="flex-shrink-0 mt-0.5"
+                style={{ color: 'var(--p-labels-text)' }}
+              />
+              <span className="text-[15px] leading-snug" style={{ color: 'var(--color-text-main)' }}>
+                {ex.equipment}
+              </span>
+            </div>
+            <div className="mt-3" style={labelStyle}>Целевая мышца</div>
+            <div className="mt-1.5 text-[15px] leading-snug" style={{ color: 'var(--color-text-main)' }}>
+              {humanMuscle(ex.target)}
+            </div>
           </div>
         </div>
 
-        {/* Зона, целевые и вспомогательные мышцы */}
+        {/* Две фазы упражнения: что происходит в начале и в конце. */}
+        <div className="mt-3">
+          <MovementPhases artId={movementArtId(ex.id)} />
+        </div>
+
+        {/* Зона (пучок), оценка и вспомогательные мышцы */}
         <div className="rounded-[18px] p-[18px]" style={cardStyle}>
           {subgroup && (
             <>
@@ -141,13 +180,9 @@ export function ExerciseDetailPage() {
               </div>
             </>
           )}
-          <div className={subgroup ? 'mt-4' : ''} style={labelStyle}>Целевые мышцы</div>
-          <div className="mt-1.5 text-[15px]" style={{ color: 'var(--color-text-main)' }}>
-            {humanMuscle(ex.target)}
-          </div>
           {!!ex.rating && (
             <>
-              <div className="mt-4" style={labelStyle}>Эффективность для целевой мышцы</div>
+              <div className={subgroup ? 'mt-4' : ''} style={labelStyle}>Эффективность для целевой мышцы</div>
               <div className="mt-1.5 flex items-center gap-2">
                 <span className="text-[19px] tracking-[0.08em]" style={{ color: 'var(--p-labels-text)' }}>
                   {ratingStars(ex.rating)}

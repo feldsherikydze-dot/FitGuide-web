@@ -42,6 +42,12 @@
   --p-grad-to: #0E8476;
   --p-ripple: rgba(18, 165, 148, 0.1);
 
+  /* Токены радиусов (как в Android res/values/dimens.xml):
+     действие — 12, поле/модалка — 16, пилюля — 32. */
+  --r-action: 12px;
+  --r-field: 16px;
+  --r-pill: 32px;
+
   /* Фон html = цвет темы: в PWA-окне не остаётся белых полос сверху/снизу. */
   background: var(--color-bg);
   color-scheme: light;
@@ -209,7 +215,7 @@ img, svg, video, canvas {
   width: 100%;
   padding: 12px 12px 10px;
   border: 1px solid var(--p-outline);
-  border-radius: 16px;
+  border-radius: var(--r-field);
   background: transparent;
   color: var(--color-text-main);
   outline: none;
@@ -222,7 +228,7 @@ img, svg, video, canvas {
 /* Главное действие экрана — акцент палитры (A), как accentButton() в WorkoutActivity. */
 .fg-wk-main {
   height: 52px;
-  border-radius: 12px;
+  border-radius: var(--r-action);
   background: var(--p-outline);
   color: var(--p-on-outline);
   font-size: 16px;
@@ -232,7 +238,7 @@ img, svg, video, canvas {
 
 .fg-wk-accent {
   height: 52px;
-  border-radius: 12px;
+  border-radius: var(--r-action);
   background: var(--p-outline);
   color: var(--p-on-outline);
   font-size: 16px;
@@ -245,13 +251,68 @@ img, svg, video, canvas {
   min-height: 52px;
   padding: 0 16px;
   border: 1px solid var(--p-outline);
-  border-radius: 12px;
+  border-radius: var(--r-action);
   background: var(--p-labels);
   color: var(--p-labels-text);
   font-size: 14px;
   font-weight: 600;
 }
 .fg-wk-outline:active { filter: brightness(0.94); }
+
+/* Компактная навигация между упражнениями (идея 4): ниже и тише. */
+.fg-wk-outline-sm {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+/* Вторичные действия у названия упражнения: без рамки, только текст. */
+.fg-wk-ghost {
+  height: 40px;
+  border-radius: var(--r-action);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.fg-wk-ghost:active { background: var(--p-ripple); }
+
+/* Иллюстрации упражнений «старт/финиш» (RepDB, фон вырезан, WebP с альфой). */
+.fg-move-img { display: block; width: 100%; height: auto; object-fit: contain; }
+/* В шторке техники картинки мелкие: высота фиксирована, по тапу — зум. */
+.fg-move-img-sm { width: auto; height: 96px; max-width: 100%; margin: 0 auto; }
+/* Статическое упражнение: один кадр, не растягиваем на всю ширину. */
+.fg-move-img-single { width: auto; max-width: 100%; height: 170px; margin: 0 auto; }
+.fg-move-img-zoom { width: 100%; max-height: 65vh; object-fit: contain; }
+
+/* Тонкая полоса прогресса: тренировки и остатка отдыха. */
+.fg-wk-bar {
+  position: relative;
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.fg-wk-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--p-outline);
+  opacity: 0.18;
+}
+.fg-wk-bar > i {
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--p-outline);
+  transition: width 0.25s linear;
+}
+
+/* Табличные цифры: таймер не дёргается по ширине, шрифт остаётся Roboto. */
+.fg-tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
 
 /* ChipFactory + tintChipColors: pill 32dp, фон (B), обводка (A),
    текст contrastOn(B); выбранный — заливка (C), текст contrastOn(C). */
@@ -261,7 +322,7 @@ img, svg, video, canvas {
   min-height: 32px;
   padding: 0 16px;
   border: 1px solid var(--p-outline);
-  border-radius: 16px;
+  border-radius: var(--r-pill);
   background: var(--p-labels);
   color: var(--p-on-labels);
   font-size: 14px;

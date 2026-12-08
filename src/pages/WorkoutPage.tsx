@@ -14,6 +14,11 @@ import { createSession, applyFeelProgression, loadFeel, setDelta, readinessScore
 import { playSignal } from '../core/signal';
 import { cardioDefaults, cardioMinutes, isCardioExercise, workLabel } from '../core/cardio';
 import { VIDEO_SOURCES, videoSearchUrl } from '../core/videoLinks';
+import { equipmentKind } from '../core/equipment';
+import { EquipmentIcon } from '../components/EquipmentIcon';
+import { MuscleIcon } from '../components/MuscleIcon';
+import { MovementPhases, MovementZoom, type MoveFrame } from '../components/MovementPhases';
+import { movementArtId } from '../core/movement';
 import { useExercises } from '../hooks/useExercises';
 import {
   REDFLAGS_ADVICE_BODY, REDFLAGS_ADVICE_TITLE, REDFLAGS_BODY, REDFLAGS_TITLE,
@@ -93,7 +98,7 @@ export function WorkoutPage() {
   const { programs, getById, save: savePrograms } = useProgramsStore();
   const oneRm = useOneRmStore();
   const { profile } = useProfileStore();
-  const { exercises, groupNameById } = useExercises();
+  const { exercises, muscleGroups, groupNameById } = useExercises();
 
   const adHocNames = (searchParams.get('names') || '').split('|').map(s => s.trim()).filter(Boolean);
   const adHoc = adHocNames.length > 0;
@@ -160,6 +165,7 @@ export function WorkoutPage() {
   const [exitOpen, setExitOpen] = useState(false);
   const [sessionFeel, setSessionFeel] = useState<1 | 2 | 3 | null>(null);
   const [hintOpen, setHintOpen] = useState(false);
+  const [zoomFrame, setZoomFrame] = useState<MoveFrame | null>(null);
   const [swapOpen, setSwapOpen] = useState(false);
   const [weightsOpen, setWeightsOpen] = useState(false);
   const [records, setRecords] = useState<string[] | null>(null);
@@ -283,6 +289,7 @@ export function WorkoutPage() {
   const rawSlot: Slot | undefined = day?.slots[idx];
   const curSlot: Slot | undefined = daySlots[idx];
   const exercise = exercises.find(e => e.name === curItem?.exercise);
+  const exerciseGroup = muscleGroups.find(g => g.id === exercise?.muscleGroup);
   // Кардио: даже без workSec (старая программа или «своя тренировка») идёт
   // по таймеру, а не по весу и повторам. Доза — по цели программы.
   const cardio = isCardioExercise(exercise);
@@ -315,13 +322,17 @@ export function WorkoutPage() {
   }, [idx]);
 
   const totalSets = useMemo(
-    () => session ? session.items.reduce((n, it) => n + Math.max(it.targetSets, 1), 0) : 0,
-    [session],
+    () => session
+      ? session.items.reduce((n, it, i) => n + (it.targetSets || daySlots[i]?.sets || 3), 0)
+      : 0,
+    [session, daySlots],
   );
   const completedSets = useMemo(
     () => session ? session.items.reduce((n, it) => n + it.sets, 0) : 0,
     [session],
   );
+  // Полоса прогресса всей тренировки: сделано подходов из плана (идея 1).
+  const progressFrac = totalSets > 0 ? Math.min(1, completedSets / totalSets) : 0;
 
   /**
    * Отдых «между упражнениями» — не свойство слота в программе, а вопрос
@@ -370,13 +381,24 @@ export function WorkoutPage() {
     ? `Следующее упражнение: ${lineOf(session!.items[nextIdx], daySlots[nextIdx])}`
     : '';
 
-  const progressText = restEnd !== null
-    ? (restKind === 'ex'
-        ? (nextIdx >= 0
-            ? `Следующее упражнение: ${lineOf(session!.items[nextIdx], daySlots[nextIdx])}`
-            : 'Отдых между упражнениями')
-        : 'Отдых между подходами')
-    : `Подход ${doneSets} из ${targetSets}`;
+  // Во время отдыха — что делать дальше (идея 3): следующее упражнение
+  // строкой «название · подходы×повторы · вес» или следующий подход.
+  const restNextLine = restEnd === null
+    ? ''
+    : restKind === 'ex'
+      ? (nextIdx >= 0
+          ? `Дальше: ${lineOf(session!.items[nextIdx], daySlots[nextIdx])}`
+          : 'Дальше: завершение тренировки')
+      : `Дальше: подход ${Math.min(doneSets + 1, targetSets)} из ${targetSets}`
+        + (timeMode
+            ? ` · ${workLabel(workTotal)}`
+            : (curItem
+                ? (curItem.weightKg > 0
+                    ? ` · ${fmtKg(curItem.weightKg)} кг × ${curItem.reps}`
+                    : (curItem.reps > 0 ? ` · ${curItem.reps}` : ''))
+                : ''));
+  // Остаток отдыха полосой: ширина = сколько ещё осталось (идея 2).
+  const restFrac = restTotal > 0 ? Math.max(0, Math.min(1, restLeft / restTotal)) : 0;
 
   const warmup = (() => {
     if (isCardioExercise(exercise)) {
@@ -734,11 +756,20 @@ export function WorkoutPage() {
 
       {/* ---------- Тело ---------- */}
       <div className="flex-1 overflow-y-auto px-6 pb-8">
-        <div className="text-center pt-3.5 pb-1.5 text-[14px] leading-snug whitespace-pre-line"
-          style={{ color: 'var(--color-text-secondary)' }}>
-          {progressText}{nextPreview ? `\n${nextPreview}` : ''}
+        {/* Прогресс всей тренировки: тонкая полоса вместо дубля счётчика подходов. */}
+        <div className="pt-3.5">
+          <div className="fg-wk-bar" role="progressbar" aria-valuemin={0} aria-valuemax={totalSets}
+            aria-valuenow={Math.min(completedSets, totalSets)}>
+            <i style={{ width: `${Math.round(progressFrac * 100)}%` }} />
+          </div>
+          {nextPreview && (
+            <div className="text-center pt-1.5 text-[12px] leading-snug"
+              style={{ color: 'var(--color-text-secondary)' }}>
+              {nextPreview}
+            </div>
+          )}
         </div>
-        <div className="text-center py-0.5 text-[16px] font-bold font-mono"
+        <div className="text-center py-0.5 text-[16px] font-bold fg-tnum"
           style={{ color: 'var(--p-labels-text)' }}>
           Тренировка: {fmt(elapsed)}
         </div>
@@ -768,6 +799,18 @@ export function WorkoutPage() {
           </div>
         )}
 
+        {/* Замена и рабочие веса — рядом с названием, а не в самом низу (идея 4). */}
+        <div className="flex gap-1 mt-1">
+          <button onClick={() => setSwapOpen(true)} className="fg-wk-ghost flex-1">
+            Заменить упражнение
+          </button>
+          {!timeMode && (
+            <button onClick={() => setWeightsOpen(true)} className="fg-wk-ghost flex-1">
+              Рабочие веса от 1ПМ
+            </button>
+          )}
+        </div>
+
         {/* Подходы / Повторы / Вес */}
         <div className={`grid ${timeMode ? 'grid-cols-2' : 'grid-cols-3'} gap-2 mt-[18px]`}>
           <label className="fg-wk-field">
@@ -775,7 +818,7 @@ export function WorkoutPage() {
               type="number" min={1} max={20}
               value={targetSets}
               onChange={e => patchItem({ targetSets: Math.max(1, Math.min(20, parseInt(e.target.value, 10) || 1)) })}
-              className="fg-wk-input text-center font-mono text-[18px]"
+              className="fg-wk-input text-center fg-tnum text-[18px]"
             />
             <span>Подходы</span>
           </label>
@@ -784,7 +827,7 @@ export function WorkoutPage() {
               type="number" min={0}
               value={legacyCardio ? Math.max(1, Math.round(workTotal / 60)) : curItem.reps}
               onChange={e => patchItem({ reps: Math.max(0, parseInt(e.target.value, 10) || 0) })}
-              className="fg-wk-input text-center font-mono text-[18px]"
+              className="fg-wk-input text-center fg-tnum text-[18px]"
             />
             <span>{timeMode ? 'Минуты' : 'Повторы'}</span>
           </label>
@@ -794,7 +837,7 @@ export function WorkoutPage() {
               type="number" step="0.5" min={0}
               value={curItem.weightKg}
               onChange={e => patchItem({ weightKg: Math.max(0, parseFloat(e.target.value) || 0) })}
-              className="fg-wk-input text-center font-mono text-[18px]"
+              className="fg-wk-input text-center fg-tnum text-[18px]"
             />
             <span>Вес, кг</span>
           </label>
@@ -833,7 +876,7 @@ export function WorkoutPage() {
             <div className="text-[14px]" style={{ color: 'var(--color-text-secondary)' }}>
               Время подхода
             </div>
-            <div className="text-[56px] font-bold font-mono leading-none my-1"
+            <div className="text-[56px] font-bold fg-tnum leading-none my-1"
               style={{ color: 'var(--p-labels-text)' }}>
               {fmt(timerLeft)}
             </div>
@@ -847,9 +890,17 @@ export function WorkoutPage() {
         {restEnd !== null && (
           <div className="mt-4 flex flex-col items-center">
             <div className="text-[14px]" style={{ color: 'var(--color-text-secondary)' }}>Отдых</div>
-            <div className="text-[56px] font-bold font-mono leading-none my-1"
+            <div className="text-[56px] font-bold fg-tnum leading-none my-1"
               style={{ color: 'var(--p-labels-text)' }}>
               {fmt(restLeft)}
+            </div>
+            <div className="fg-wk-bar w-full mt-1" role="progressbar" aria-valuemin={0} aria-valuemax={100}
+              aria-valuenow={Math.round(restFrac * 100)}>
+              <i style={{ width: `${Math.round(restFrac * 100)}%` }} />
+            </div>
+            <div className="text-center mt-2 text-[12px] leading-snug"
+              style={{ color: 'var(--color-text-secondary)' }}>
+              {restNextLine}
             </div>
             <button onClick={() => setRestPaused(p => !p)} className="fg-wk-accent w-full mt-1.5">
               {restPaused ? 'Продолжить' : 'Пауза'}
@@ -874,24 +925,15 @@ export function WorkoutPage() {
           </div>
         )}
 
-        {/* Переключение упражнений */}
+        {/* Переключение упражнений — компактнее (идея 4) */}
         <div className="flex gap-2 mt-2">
-          <button onClick={() => goExercise(-1)} disabled={idx === 0} className="fg-wk-outline flex-1 disabled:opacity-40">
+          <button onClick={() => goExercise(-1)} disabled={idx === 0} className="fg-wk-outline fg-wk-outline-sm flex-1 disabled:opacity-40">
             ← Упражнение
           </button>
-          <button onClick={() => goExercise(1)} disabled={idx + 1 >= session.items.length} className="fg-wk-outline flex-1 disabled:opacity-40">
+          <button onClick={() => goExercise(1)} disabled={idx + 1 >= session.items.length} className="fg-wk-outline fg-wk-outline-sm flex-1 disabled:opacity-40">
             Упражнение →
           </button>
         </div>
-
-        {/* Заменить / рабочие веса */}
-        <button onClick={() => setSwapOpen(true)} className="fg-wk-outline w-full mt-3">
-          Заменить упражнение
-        </button>
-        <button onClick={() => setWeightsOpen(true)} className="fg-wk-outline w-full mt-2"
-          style={timeMode ? { display: 'none' } : undefined}>
-          Рабочие веса от 1ПМ
-        </button>
 
         <div className="h-6" />
       </div>
@@ -1133,9 +1175,39 @@ export function WorkoutPage() {
               <button onClick={() => setHintOpen(false)} className="text-[22px] leading-none px-1"
                 style={{ color: 'var(--color-text-secondary)' }} aria-label="Закрыть">×</button>
             </div>
-            <div className="mt-2 text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
-              {exercise ? [exercise.target, ...(exercise.secondaryMuscles || [])].filter(Boolean).join(' · ') : curSlot?.group}
+            <div className="mt-2 flex items-center gap-3">
+              {exerciseGroup && (
+                <div className="flex-shrink-0 flex items-center justify-center" style={{ width: 54, height: 68 }}>
+                  {exerciseGroup.icon === 'cardio' ? (
+                    <EquipmentIcon name="cardio" size={38} style={{ color: 'var(--p-circle)' }} />
+                  ) : (
+                    <MuscleIcon name={exerciseGroup.icon || 'legs'} height={68} />
+                  )}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                {exercise && (
+                  <div className="flex items-center gap-1.5 text-[12px]"
+                    style={{ color: 'var(--color-text-secondary)' }}>
+                    <EquipmentIcon name={equipmentKind(exercise.equipmentType)} size={16} className="flex-shrink-0" />
+                    <span className="truncate">{exercise.equipment}</span>
+                  </div>
+                )}
+                <div className="mt-0.5 text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
+                  {exercise ? [exercise.target, ...(exercise.secondaryMuscles || [])].filter(Boolean).join(' · ') : curSlot?.group}
+                </div>
+              </div>
             </div>
+            {/* Две фазы мелко: по тапу картинка увеличивается. */}
+            {exercise && movementArtId(exercise.id) && (
+              <div className="mt-3">
+                <MovementPhases
+                  artId={movementArtId(exercise.id)}
+                  variant="sheet"
+                  onZoom={setZoomFrame}
+                />
+              </div>
+            )}
             <div className="mt-3 whitespace-pre-line text-[14px] leading-snug" style={{ color: 'var(--color-text-main)' }}>
               {exercise?.steps?.length
                 ? exercise.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')
@@ -1176,6 +1248,13 @@ export function WorkoutPage() {
             ) : null}
           </div>
         </div>
+      )}
+      {zoomFrame && exercise && movementArtId(exercise.id) && (
+        <MovementZoom
+          artId={movementArtId(exercise.id)}
+          frame={zoomFrame}
+          onClose={() => setZoomFrame(null)}
+        />
       )}
     </div>
   );

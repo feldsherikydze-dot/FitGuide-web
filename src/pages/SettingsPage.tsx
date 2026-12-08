@@ -1082,6 +1082,15 @@ export function SettingsPage() {
         FitGuide (веб) · версия {APP_VERSION}
         <br />
         сборка {__BUILD_STAMP__}
+        <br />
+        <a
+          href="https://repdb.co/"
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+          className="underline"
+        >
+          Exercise data by RepDB (repdb.co)
+        </a>
       </div>
     </div>
   );
