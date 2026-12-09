@@ -438,8 +438,8 @@
       "lower"
     ],
     "ex24": [
-      "delts",
-      "front"
+      "chest",
+      "upper"
     ],
     "ex25": [
       "chest",
@@ -1640,6 +1640,42 @@
     "ex_new_133": [
       "cardio",
       ""
+    ],
+    "ex_new_142": [
+      "lats",
+      "upper"
+    ],
+    "ex_new_143": [
+      "lats",
+      "upper"
+    ],
+    "ex_new_144": [
+      "lats",
+      "upper"
+    ],
+    "ex_new_145": [
+      "lats",
+      "lower"
+    ],
+    "ex_new_146": [
+      "delts",
+      "mid"
+    ],
+    "ex_new_147": [
+      "delts",
+      "mid"
+    ],
+    "ex_new_148": [
+      "delts",
+      "rear"
+    ],
+    "ex_new_149": [
+      "biceps",
+      "short"
+    ],
+    "ex_new_150": [
+      "glutes",
+      "max"
     ]
   }
 }
