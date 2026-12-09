@@ -18,14 +18,16 @@ import { equipmentKind } from '../core/equipment';
 import { EquipmentIcon } from '../components/EquipmentIcon';
 import { MuscleIcon } from '../components/MuscleIcon';
 import { MovementPhases, MovementZoom, type MoveFrame } from '../components/MovementPhases';
+import { BodyMap } from '../components/BodyMap';
 import { movementArtId } from '../core/movement';
+import { buildExerciseIndex, pluralExercises } from '../core/exerciseIndex';
 import { useExercises } from '../hooks/useExercises';
 import {
   REDFLAGS_ADVICE_BODY, REDFLAGS_ADVICE_TITLE, REDFLAGS_BODY, REDFLAGS_TITLE,
   markRedFlags, redFlagsAnswer,
 } from '../core/redFlags';
 import { ReplaceExercisePicker } from './progress/common';
-import type { Session, SessionItem, Slot, Program } from '../data/types';
+import type { Session, SessionItem, Slot, Program, Exercise } from '../data/types';
 
 const FEELS = [
   { v: 1 as const, label: 'До отказа' },
@@ -48,6 +50,35 @@ function fmt(sec: number): string {
   const r = s % 60;
   if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
   return `${m}:${String(r).padStart(2, '0')}`;
+}
+
+/** Склонение «N подход / подхода / подходов» (как plurals slot_sets). */
+function pluralSets(n: number): string {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return `${n} подход`;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} подхода`;
+  return `${n} подходов`;
+}
+
+/** Плитка цифры в итоге тренировки. */
+function SumStat({ value, label }: { value: string; label: string }) {
+  return (
+    <div
+      className="rounded-[14px] px-3 py-2.5"
+      style={{ background: 'var(--color-surface)', border: '1px solid var(--color-outline)' }}
+    >
+      <div className="text-[19px] font-bold leading-tight fg-tnum" style={{ color: 'var(--p-circle)' }}>
+        {value}
+      </div>
+      <div
+        className="text-[10px] font-semibold uppercase mt-0.5"
+        style={{ color: 'var(--color-text-secondary)', letterSpacing: '0.08em' }}
+      >
+        {label}
+      </div>
+    </div>
+  );
 }
 
 /** Метка «вернуться в эту тренировку» после просмотра карточки упражнения. */
@@ -367,6 +398,60 @@ export function WorkoutPage() {
     ? Math.round(session.items.reduce((n, it) => n + (it.sets > 0 ? it.sets * it.reps * it.weightKg : 0), 0))
     : 0;
 
+  // Какие группы реально работали: основная — ярко, вторичные — бледно.
+  const summaryMap = useMemo(() => {
+    const primary = new Set<string>();
+    const secondary = new Set<string>();
+    const names = new Set<string>();
+    if (!session) return { primary: [] as string[], secondary: [] as string[], names: [] as string[] };
+    const iconById = new Map<string, string>();
+    for (const g of muscleGroups) if (g?.id && g.icon) iconById.set(g.id, g.icon);
+    const idx = buildExerciseIndex(muscleGroups, exercises);
+    const low = (v?: string | null) => (v || '').trim().toLowerCase();
+    const addGroup = (gid: string | undefined, isPrimary: boolean) => {
+      if (!gid) return;
+      const icon = iconById.get(gid);
+      if (icon) {
+        if (isPrimary) primary.add(icon);
+        else if (!primary.has(icon)) secondary.add(icon);
+      }
+      if (isPrimary) {
+        const name = idx.groupNameById.get(gid);
+        if (name) names.add(name);
+      }
+    };
+    for (const it of session.items) {
+      if (it.sets <= 0) continue;
+      const ex: Exercise | undefined = exercises.find(e => e.name === it.exercise);
+      if (!ex) continue;
+      addGroup(ex.muscleGroup, true);
+      const seen = new Set<string>();
+      for (const muscle of [ex.target, ...(ex.secondaryMuscles || [])]) {
+        const l = low(muscle);
+        if (!l) continue;
+        const gids: string[] = [];
+        const byName = idx.groupIdByLowerName.get(l);
+        if (byName) gids.push(byName);
+        for (const gid of idx.groupIdsByLowerSubgroup.get(l) || []) gids.push(gid);
+        for (const gid of gids) {
+          if (seen.has(gid)) continue;
+          seen.add(gid);
+          addGroup(gid, false);
+        }
+      }
+    }
+    for (const icon of [...secondary]) {
+      if (primary.has(icon)) secondary.delete(icon);
+    }
+    return { primary: [...primary], secondary: [...secondary], names: [...names] };
+  }, [session, exercises, muscleGroups]);
+
+  const summaryPraise = tonnage >= 6000
+    ? 'Большой объём. Мышцы запомнят этот день.'
+    : tonnage >= 2500
+      ? 'Хороший объём — работа с телом сделана.'
+      : 'Главное — сделано. Шаг за шагом.';
+
   // MET-оценка как в WorkoutSession.kcalPerSec(). Считаем только активное время,
   // как activeSec: отдых и простой в калории не идут.
   const kcalPerSec = 5.0 * 3.5 * Math.max(30, profile?.weightKg || 75) / 200 / 60;
@@ -479,7 +564,11 @@ export function WorkoutPage() {
     const isLast = nextSets >= targetSets;
     // Работа впереди? Тогда отдых между упражнениями, иначе сразу итог.
     const workLeft = isLast && nextUnfinished(idx, items) >= 0;
-    if (isLast && !workLeft) return;
+    if (isLast && !workLeft) {
+      // Последний подход тренировки — сразу поздравление, как в APK.
+      setFinishOpen(true);
+      return;
+    }
     const restValue = isLast ? (curSlot.restEx || curSlot.rest) : curSlot.rest;
     startRest(parseRest(restValue, 90), isLast ? 'ex' : 'set');
   };
@@ -948,18 +1037,53 @@ export function WorkoutPage() {
 
       {/* ---------- Завершение ---------- */}
       {finishOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-6">
-          <div className="w-full max-w-md rounded-2xl p-5" style={{ background: 'var(--p-labels)' }}>
-            <h3 className="text-[18px] font-bold mb-2" style={{ color: 'var(--color-text-main)' }}>
-              Тренировка завершена!
+        <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center px-4">
+          <div
+            className="w-full max-w-md rounded-2xl p-3.5"
+            style={{ background: 'var(--p-labels)', maxHeight: '90vh', overflowY: 'auto' }}
+          >
+            <div
+              className="text-[11px] font-bold uppercase"
+              style={{ color: 'var(--p-circle)', letterSpacing: '0.14em' }}
+            >
+              Тренировка завершена
+            </div>
+            <h3 className="text-[22px] font-bold leading-tight mt-0.5" style={{ color: 'var(--color-text-main)' }}>
+              Работа сделана
             </h3>
-            <p className="text-[15px] leading-snug whitespace-pre-line" style={{ color: 'var(--color-text-main)' }}>
-              {`Упражнений: ${doneExercises}, подходов: ${completedSets}\nВремя: ${fmt(elapsed)}, объём: ${tonnage} кг\nСожжено: ${kcalWorkout} ккал`}
+            <p className="text-[14px] mt-1" style={{ color: 'var(--color-text-secondary)' }}>
+              {`${pluralExercises(doneExercises)} · ${pluralSets(completedSets)} · ${fmt(elapsed)}`}
             </p>
-            <p className="text-[14px] mt-3.5 mb-2" style={{ color: 'var(--color-text-main)' }}>
+
+            <div
+              className="text-[11px] font-bold uppercase mt-2.5"
+              style={{ color: 'var(--color-text-secondary)', letterSpacing: '0.12em' }}
+            >
+              Сегодня прокачали
+            </div>
+            <BodyMap primary={summaryMap.primary} secondary={summaryMap.secondary} height={132} />
+            <div className="text-center text-[13px] font-bold mt-0.5" style={{ color: 'var(--color-text-main)' }}>
+              {summaryMap.names.length ? summaryMap.names.join(' · ') : 'Кардио — сердце и выносливость'}
+            </div>
+            <div className="text-center text-[11px] mt-1" style={{ color: 'var(--color-text-secondary)' }}>
+              ярко — основная нагрузка · бледно — вспомогательная
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 mt-2.5">
+              <SumStat value={fmt(elapsed)} label="Время" />
+              <SumStat value={String(completedSets)} label="Подходы" />
+              <SumStat value={tonnage.toLocaleString('ru-RU')} label="Тоннаж" />
+              <SumStat value={String(kcalWorkout)} label="Ккал" />
+            </div>
+
+            <p className="text-[14px] leading-snug mt-2" style={{ color: 'var(--color-text-main)' }}>
+              {summaryPraise}
+            </p>
+
+            <p className="text-[14px] mt-2 mb-2" style={{ color: 'var(--color-text-main)' }}>
               Как прошла тренировка?
             </p>
-            <div className="flex gap-2 mb-4">
+            <div className="flex gap-2 mb-2">
               {SESSION_FEELS.map(f => (
                 <button key={f.v} onClick={() => setSessionFeel(f.v)}
                   className={clsx('fg-wk-chip flex-1', sessionFeel === f.v && 'fg-wk-chip-on')}>

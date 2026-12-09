@@ -9,7 +9,28 @@
 import moves from '../data/moves.json';
 
 type MoveArt = { slug: string; start: string; finish: string | null };
-const ART = moves as Record<string, MoveArt>;
+
+// Пути в moves.json записаны от корня сайта ('/moves/...'). На GitHub Pages
+// приложение живёт в подпапке (/FitGuide-web/), поэтому абсолютный путь
+// уводит на корень домена и даёт 404 — картинки выглядели «поломанными».
+// Резолвим через BASE_URL, как exercises.json и звуки: base './'.
+const BASE = import.meta.env.BASE_URL || './';
+
+function assetUrl(path: string): string {
+  if (/^(?:https?:|data:|blob:)/i.test(path)) return path;
+  return BASE + path.replace(/^\.?\//, '');
+}
+
+const ART: Record<string, MoveArt> = Object.fromEntries(
+  Object.entries(moves as Record<string, MoveArt>).map(([id, art]) => [
+    id,
+    {
+      ...art,
+      start: assetUrl(art.start),
+      finish: art.finish ? assetUrl(art.finish) : null,
+    },
+  ]),
+);
 
 /** Есть ли у упражнения картинки. Возвращает id упражнения или undefined. */
 export function movementArtId(exerciseId?: string): string | undefined {
