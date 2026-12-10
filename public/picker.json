@@ -789,10 +789,6 @@
       "erectors",
       "iliocostalis"
     ],
-    "ex114": [
-      "rhomboids",
-      "minor"
-    ],
     "ex115": [
       "rhomboids",
       "major"
@@ -1269,81 +1265,17 @@
       "neck",
       "side"
     ],
-    "ex_new_001": [
-      "chest",
-      "mid"
-    ],
-    "ex_new_002": [
-      "chest",
-      "mid"
-    ],
-    "ex_new_003": [
-      "chest",
-      "upper"
-    ],
-    "ex_new_004": [
-      "chest",
-      "upper"
-    ],
     "ex_new_006": [
       "chest",
       "mid"
     ],
-    "ex_new_007": [
-      "chest",
-      "lower"
-    ],
-    "ex_new_009": [
-      "chest",
-      "mid"
-    ],
-    "ex_new_010": [
-      "chest",
-      "lower"
-    ],
-    "ex_new_011": [
-      "chest",
-      "mid"
-    ],
-    "ex_new_012": [
-      "chest",
-      "mid"
-    ],
-    "ex_new_021": [
-      "lats",
-      "upper"
-    ],
     "ex_new_022": [
-      "lats",
-      "upper"
-    ],
-    "ex_new_023": [
       "lats",
       "upper"
     ],
     "ex_new_024": [
       "lats",
       "upper"
-    ],
-    "ex_new_025": [
-      "lats",
-      "upper"
-    ],
-    "ex_new_031": [
-      "lats",
-      "lower"
-    ],
-    "ex_new_026": [
-      "lats",
-      "lower"
-    ],
-    "ex_new_027": [
-      "lats",
-      "lower"
-    ],
-    "ex_new_028": [
-      "lats",
-      "lower"
     ],
     "ex_new_029": [
       "lats",
@@ -1353,49 +1285,13 @@
       "lats",
       "lower"
     ],
-    "ex_new_032": [
-      "lats",
-      "upper"
-    ],
     "ex_new_033": [
       "lats",
       "upper"
     ],
-    "ex_new_041": [
-      "glutes",
-      "max"
-    ],
-    "ex_new_042": [
-      "glutes",
-      "max"
-    ],
-    "ex_new_043": [
-      "hams",
-      "long"
-    ],
-    "ex_new_044": [
-      "hams",
-      "long"
-    ],
-    "ex_new_045": [
-      "erectors",
-      "spinalis"
-    ],
     "ex_new_046": [
       "erectors",
       "spinalis"
-    ],
-    "ex_new_047": [
-      "quads",
-      "medial"
-    ],
-    "ex_new_048": [
-      "quads",
-      "medial"
-    ],
-    "ex_new_049": [
-      "quads",
-      "medial"
     ],
     "ex_new_050": [
       "quads",
@@ -1405,34 +1301,6 @@
       "quads",
       "lateral"
     ],
-    "ex_new_052": [
-      "quads",
-      "rectus"
-    ],
-    "ex_new_053": [
-      "quads",
-      "rectus"
-    ],
-    "ex_new_054": [
-      "hams",
-      "short"
-    ],
-    "ex_new_055": [
-      "hams",
-      "short"
-    ],
-    "ex_new_056": [
-      "hams",
-      "short"
-    ],
-    "ex_new_057": [
-      "hams",
-      "long"
-    ],
-    "ex_new_058": [
-      "glutes",
-      "max"
-    ],
     "ex_new_059": [
       "glutes",
       "max"
@@ -1441,77 +1309,13 @@
       "glutes",
       "max"
     ],
-    "ex_new_061": [
-      "adductors",
-      "longus"
-    ],
     "ex_new_062": [
       "glutes",
       "med"
     ],
-    "ex_new_063": [
-      "calves",
-      "gastroc"
-    ],
-    "ex_new_064": [
-      "calves",
-      "soleus"
-    ],
-    "ex_new_065": [
-      "calves",
-      "gastroc"
-    ],
-    "ex_new_071": [
-      "delts",
-      "front"
-    ],
-    "ex_new_072": [
-      "delts",
-      "front"
-    ],
-    "ex_new_073": [
-      "delts",
-      "front"
-    ],
-    "ex_new_074": [
-      "delts",
-      "front"
-    ],
-    "ex_new_075": [
-      "delts",
-      "mid"
-    ],
     "ex_new_076": [
       "delts",
       "mid"
-    ],
-    "ex_new_077": [
-      "delts",
-      "rear"
-    ],
-    "ex_new_078": [
-      "delts",
-      "rear"
-    ],
-    "ex_new_079": [
-      "delts",
-      "mid"
-    ],
-    "ex_new_080": [
-      "traps",
-      "upper"
-    ],
-    "ex_new_091": [
-      "biceps",
-      "long"
-    ],
-    "ex_new_092": [
-      "biceps",
-      "long"
-    ],
-    "ex_new_093": [
-      "biceps",
-      "long"
     ],
     "ex_new_094": [
       "biceps",
@@ -1521,49 +1325,9 @@
       "biceps",
       "short"
     ],
-    "ex_new_096": [
-      "biceps",
-      "short"
-    ],
-    "ex_new_097": [
-      "biceps",
-      "long"
-    ],
-    "ex_new_101": [
-      "triceps",
-      "long"
-    ],
-    "ex_new_102": [
-      "triceps",
-      "long"
-    ],
     "ex_new_103": [
       "triceps",
       "lateral"
-    ],
-    "ex_new_104": [
-      "triceps",
-      "medial"
-    ],
-    "ex_new_105": [
-      "triceps",
-      "long"
-    ],
-    "ex_new_106": [
-      "triceps",
-      "long"
-    ],
-    "ex_new_107": [
-      "triceps",
-      "lateral"
-    ],
-    "ex_new_111": [
-      "forearm",
-      "flex"
-    ],
-    "ex_new_112": [
-      "forearm",
-      "ext"
     ],
     "ex_new_113": [
       "forearm",
@@ -1573,10 +1337,6 @@
       "forearm",
       "grip"
     ],
-    "ex_new_121": [
-      "rectus",
-      ""
-    ],
     "ex_new_122": [
       "rectus",
       ""
@@ -1585,29 +1345,9 @@
       "rectus",
       "lower"
     ],
-    "ex_new_124": [
-      "rectus",
-      "upper"
-    ],
-    "ex_new_125": [
-      "rectus",
-      "upper"
-    ],
-    "ex_new_126": [
-      "rectus",
-      ""
-    ],
     "ex_new_127": [
       "rectus",
       ""
-    ],
-    "ex_new_131": [
-      "neck",
-      "flex"
-    ],
-    "ex_new_132": [
-      "neck",
-      "ext"
     ],
     "ex_new_140": [
       "cardio",

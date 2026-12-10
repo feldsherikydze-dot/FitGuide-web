@@ -114,6 +114,73 @@ export function repsHasTime(reps?: string | null): boolean {
   return s.includes('мин') || s.includes('сек') || /(^|\s)с$/.test(s);
 }
 
+/**
+ * Вид кардио, у которого скорость реально меняет расход: бег, ходьба,
+ * велосипед. Зеркало Cardio.speedKind (Android).
+ */
+export function speedKind(name?: string | null): 'run' | 'walk' | 'bike' | null {
+  if (!name) return null;
+  const n = name.toLowerCase();
+  if (n.includes('бег')) return 'run';
+  if (n.includes('ходьб')) return 'walk';
+  if (n.includes('вело')) return 'bike';
+  return null;
+}
+
+/** Показывать ли поле «Скорость, км/ч» для этого кардио. */
+export function hasSpeed(name?: string | null): boolean {
+  return speedKind(name) !== null;
+}
+
+/**
+ * MET (метаболический эквивалент) для кардио. Скорость, если задана,
+ * подставляет формулу ACSM/Compendium; без скорости — типичный темп вида.
+ * Зеркало Cardio.metOf: бег 10 км/ч ≈ 10.5 MET, ходьба 5.6 ≈ 4.3,
+ * велосипед 20 км/ч ≈ 8. Заметно точнее прежних «5.0 на всё».
+ */
+export function metOf(name?: string | null, speedKmh?: number | null): number {
+  const kind = speedKind(name);
+  const v = speedKmh && speedKmh > 0 ? speedKmh : 0;
+  if (kind === 'run') return v > 0 ? 1 + v * 0.95 : 9.8;
+  if (kind === 'walk') return v > 0 ? 1 + v * 0.5 : 4.3;
+  if (kind === 'bike') {
+    const met = v > 0 ? 0.55 * v - 3 : 8;
+    return Math.max(3, Math.min(16, met));
+  }
+  if (name) {
+    const n = name.toLowerCase();
+    if (n.includes('греб')) return 7;
+    if (n.includes('скакал')) return 10.5;
+    if (n.includes('степ')) return 8;
+  }
+  return 5;
+}
+
+/**
+ * Плановая длительность подхода для статики «на время» (планка, вис,
+ * удержание, вакуум). Зеркало WorkoutSession.staticWorkSec: верхняя граница
+ * диапазона, «на сторону/ногу» — две стороны, «макс. время» — 60 с.
+ * 0 — обычные повторы.
+ */
+export function staticWorkSec(reps?: string | null): number {
+  if (!reps) return 0;
+  const s = reps.trim().toLowerCase();
+  if (!s) return 0;
+  const timed = s.includes('сек') || s.includes('на время')
+    || (s.includes('макс') && s.includes('время'));
+  if (!timed) return 0;
+  let max = 0;
+  for (const m of s.matchAll(/\d{1,4}/g)) {
+    const v = parseInt(m[0], 10) || 0;
+    if (v > max) max = v;
+  }
+  if (max <= 0) max = 60;
+  if (s.includes('на сторону') || s.includes('на ногу')) max *= 2;
+  if (max < 10) max = 10;
+  if (max > 300) max = 300;
+  return max;
+}
+
 /** Время по-человечески: 1200 → «20 мин», 40 → «40 с» (Cardio.workLabel). */
 export function workLabel(sec: number): string {
   if (!sec || sec <= 0) return '';

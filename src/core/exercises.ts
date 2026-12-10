@@ -218,3 +218,22 @@ export function ratingStars(rating: number): string {
 export function ratingText(rating: number): string {
   return Number.isInteger(rating) ? String(rating) : String(rating).replace('.', ',');
 }
+
+/**
+ * Уровень подготовки → подпись бейджа и его интенсивность (0.55 / 0.78 / 1.0).
+ *
+ * В базе difficulty записан по-русски («новичок», «средний–продвинутый»,
+ * «элита»), поэтому сравнивать только с beginner/advanced нельзя — весь
+ * каталог красился в «Средний». Маппинг согласован с DataProvider.levelRank.
+ */
+export function levelBadgeOf(difficulty?: string | null): { text: string; intensity: number } | null {
+  if (!difficulty) return null;
+  const l = difficulty.trim().toLowerCase();
+  if (l === 'beginner' || l === 'новичок' || l === 'начинающий' || l === 'все') {
+    return { text: 'Новичок', intensity: 0.55 };
+  }
+  if (l === 'advanced' || l.includes('продвинут') || l === 'элита' || l === 'elite') {
+    return { text: 'Продвинутый', intensity: 1.0 };
+  }
+  return { text: 'Средний', intensity: 0.78 };
+}

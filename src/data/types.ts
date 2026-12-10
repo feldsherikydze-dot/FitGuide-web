@@ -37,6 +37,8 @@ export interface Exercise {
   /** Эффективность для целевой мышцы: 1.0–6.0, шаг 0.5 (нет — 0). */
   rating?: number;
   ratingWhy?: string;
+  /** Дубль-двойник: скрыт из каталога/пикера/генератора, но остаётся для старых программ. */
+  hidden?: boolean;
   equipmentType: string;    // "штанга / Смит", "гантели", "блок", "свой вес", ...
   gender: string;           // "male" | "female" | "both"
   equipment: string;        // детали инвентаря
@@ -107,6 +109,8 @@ export interface Program {
 export interface SessionItem {
   exercise: string;
   weightKg: number;
+  /** Скорость кардио, км/ч (0/undefined = не задана). */
+  speedKmh?: number;
   reps: number;
   sets: number;          // реально выполнено подходов
   targetSets: number;    // план по программе (0 = не задано)
@@ -145,6 +149,8 @@ export interface Session {
     /** Средний пульс подхода и калории — приходят с часов (JournalEntry.SetFact). */
     hrAvg?: number;
     kcal?: number;
+    /** Скорость кардио, км/ч (0/undefined = не задана). */
+    speedKmh?: number;
   }>;
 }
 
@@ -356,6 +362,8 @@ export interface JournalSetFact {
   /** Средний пульс за подход, 0 = часы не считали. */
   hrAvg?: number;
   kcal?: number;
+  /** Скорость кардио, км/ч (0/undefined = не задана). */
+  speedKmh?: number;
   /** Отметка «как зашло»: 0 нет, 1 отказ, 2 в самый раз, 3 легко. */
   feel?: number;
 }

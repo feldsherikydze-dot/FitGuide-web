@@ -52,7 +52,7 @@ export function buildExerciseIndex(groups: MuscleGroup[], exs: Exercise[]): Exer
   }
 
   for (const ex of exs || []) {
-    if (!ex) continue;
+    if (!ex || ex.hidden) continue;
     const exId = ex.id || '';
     const primary = ex.muscleGroup || '';
 

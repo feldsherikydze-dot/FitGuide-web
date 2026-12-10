@@ -216,6 +216,7 @@ function convertJournal(g: Record<string, Encoded>): JournalEntry[] {
         weightKg: Number(f.w ?? f.weightKg) || 0,
         hrAvg: Number(f.hr ?? f.hrAvg) || 0,
         kcal: Number(f.kc ?? f.kcal) || 0,
+        speedKmh: Number(f.sp ?? f.speedKmh) || 0,
         feel: Number(f.fl ?? f.feel) || 0,
       }));
     }

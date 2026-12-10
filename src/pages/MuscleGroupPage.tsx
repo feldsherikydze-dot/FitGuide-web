@@ -7,42 +7,25 @@ import { useNavigate, useParams, useSearchParams, useLocation } from 'react-rout
 import { PageHeader, MaskIcon, asset } from '../components/ui';
 import { useExercises } from '../hooks/useExercises';
 import { useProfileStore } from '../core/store';
-import { humanMuscle, isBasicExercise, isIsolationExercise, ratingStars, ratingText } from '../core/exercises';
-import { slotColor, contrastOn } from '../core/palette';
+import { humanMuscle, isBasicExercise, isIsolationExercise, levelBadgeOf, ratingStars, ratingText } from '../core/exercises';
+import { slotColor, contrastOn, blend } from '../core/palette';
 import {
   buildExerciseIndex, byGroupPrimary, secondaryForGroup, subgroupInGroup,
   filterByStyle,
 } from '../core/exerciseIndex';
 import type { Exercise } from '../data/types';
 
-/** Смешивание цветов как BaseActivity.blend: t=0 — фон, t=1 — акцент. */
-function blend(from: string, to: string, t: number): string {
-  const parse = (hex: string) => {
-    const h = hex.replace('#', '');
-    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
-  };
-  const [r1, g1, b1] = parse(from);
-  const [r2, g2, b2] = parse(to);
-  const mix = (a: number, b: number) => Math.round(a + (b - a) * t);
-  const to2 = (n: number) => n.toString(16).padStart(2, '0');
-  return `#${to2(mix(r1, r2))}${to2(mix(g1, g2))}${to2(mix(b1, b2))}`;
-}
-
 /**
- * Бейдж уровня в списке — как ExerciseAdapter.setLevelBadge: сравнение идёт
- * со значениями "beginner"/"advanced", поэтому русские значения из базы
- * попадают в ветку по умолчанию («Средний»). Так же ведёт себя APK 1.18.
+ * Бейдж уровня в списке — как ExerciseAdapter.bindLevelBadge: русские значения
+ * базы («новичок», «продвинутый», «элита») разбирает общий levelBadgeOf.
  */
 function levelBadge(ex: Exercise): { text: string; bg: string; color: string } | null {
-  if (!ex.difficulty) return null;
+  const level = levelBadgeOf(ex.difficulty);
+  if (!level) return null;
   const circle = slotColor('circleIcons');
   const labels = slotColor('labelsButtons');
-  let text = 'Средний';
-  let t = 0.78;
-  if (ex.difficulty === 'beginner') { text = 'Новичок'; t = 0.55; }
-  else if (ex.difficulty === 'advanced') { text = 'Продвинутый'; t = 1.0; }
-  const bg = blend(labels, circle, t);
-  return { text, bg, color: contrastOn(bg) };
+  const bg = blend(labels, circle, level.intensity);
+  return { text: level.text, bg, color: contrastOn(bg) };
 }
 
 export function MuscleGroupPage() {

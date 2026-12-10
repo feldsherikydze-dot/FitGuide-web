@@ -13,12 +13,12 @@ import {
   buildExerciseIndex, exercisesOf, filterByStyle,
   levelRank, matchesType, pluralExercises,
 } from '../core/exerciseIndex';
-import { humanMuscle, isBasicExercise } from '../core/exercises';
+import { humanMuscle, isBasicExercise, levelBadgeOf, ratingStars, ratingText } from '../core/exercises';
 import { conflictsWithLimits } from '../core/coach';
 import {
   buildPickerIndex, isPrimaryInPicker, pickerExercises, regionOfMuscle,
 } from '../core/picker';
-import { contrastOn, slotColor, withAlpha } from '../core/palette';
+import { contrastOn, slotColor, withAlpha, blend } from '../core/palette';
 import { PageHeader } from './ui';
 import type { Exercise } from '../data/types';
 
@@ -206,6 +206,9 @@ export function ExercisePickerScreen({
   const row = (ex: Exercise, keyPrefix = '') => {
     const on = selected.has(ex.id);
     const badge = badgeFor(ex);
+    // Те же данные, что на карточке базы: уровень, снаряжение, рейтинг.
+    const lvl = levelBadgeOf(ex.difficulty);
+    const lvlBg = lvl ? blend(slotColor('labelsButtons'), slotColor('circleIcons'), lvl.intensity) : '';
     return (
       <button
         key={keyPrefix + ex.id}
@@ -228,6 +231,28 @@ export function ExercisePickerScreen({
           </span>
           <span className="block text-[12px] mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
             {humanMuscle(ex.target) || index.groupNameById.get(ex.muscleGroup) || ''}
+          </span>
+          <span className="mt-2 flex items-center gap-2">
+            {lvl && (
+              <span
+                className="flex-shrink-0 px-2.5 py-[3px] rounded-[7px] text-[12px] font-bold"
+                style={{ background: lvlBg, color: contrastOn(lvlBg) }}
+              >
+                {lvl.text}
+              </span>
+            )}
+            <span className="flex-1 min-w-0 text-[12px] truncate" style={{ color: 'var(--color-text-secondary)' }}>
+              {ex.equipment || ''}
+            </span>
+            {!!ex.rating && (
+              <span
+                className="flex-shrink-0 text-[13px] tracking-[0.06em]"
+                style={{ color: 'var(--p-labels-text)' }}
+                aria-label={`${ratingText(ex.rating)} из 6`}
+              >
+                {ratingStars(ex.rating)}
+              </span>
+            )}
           </span>
         </span>
         <span

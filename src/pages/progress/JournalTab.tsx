@@ -9,6 +9,7 @@ import { useCoachStore, usePrStore } from '../../core/store';
 import { finishedSessions } from '../../core/coach';
 import { epley1RM } from '../../core/generator';
 import { sessionDurationSec, sessionSets, sessionTonnage } from '../../core/workAnalysis';
+import { workLabel } from '../../core/cardio';
 import {
   Card, Chevron, Dialog, DialogAction, Hint, Toast, formatDate,
 } from './common';
@@ -288,8 +289,27 @@ export function JournalTab() {
                         // Факты по подходам: реальные повторы и отметки «отказ /
                         // в самый раз / легко» — видно, где просели повторы.
                         const facts = (s.setFacts || []).filter(f => f.exercise === it.exercise);
+                        // Кардио и статика тоже хранятся фактами: у кардио reps —
+                        // это минуты, у статики повторов нет вовсе. Не выдаём их
+                        // за «повторы» — показываем время, скорость и калории.
+                        const isCardioFact = (f: typeof facts[number]) =>
+                          (f.plannedSec || 0) > 0 && (f.reps || 0) > 0;
+                        const cardioDetail = facts
+                          .filter(isCardioFact)
+                          .map(f => {
+                            const parts = [`${f.reps} мин`];
+                            if ((f.speedKmh || 0) > 0) parts.push(`${(f.speedKmh as number).toFixed(1)} км/ч`);
+                            if ((f.kcal || 0) > 0) parts.push(`${Math.round(f.kcal as number)} ккал`);
+                            return parts.join(' · ');
+                          })
+                          .join(' · ');
+                        const holdDetail = facts
+                          .filter(f => (f.plannedSec || 0) > 0 && !(f.reps || 0))
+                          .map(f => workLabel(f.actualSec || 0))
+                          .filter(Boolean)
+                          .join(' · ');
                         const detail = facts
-                          .filter(f => (f.reps || 0) > 0)
+                          .filter(f => (f.reps || 0) > 0 && !isCardioFact(f))
                           .map(f => {
                             const feel = f.feel === 1 ? 'до отказа' : f.feel === 2 ? 'предотказ' : f.feel === 3 ? 'легко' : '';
                             return feel ? `${f.reps} (${feel})` : String(f.reps);
@@ -308,6 +328,16 @@ export function JournalTab() {
                                 ? `${it.sets} × ${it.reps} · ${it.weightKg.toFixed(1)} кг`
                                 : `${it.sets} × ${it.reps}`}
                             </div>
+                            {cardioDetail && (
+                              <div className="mt-0.5 text-[13px]" style={{ color: 'var(--p-on-labels-soft)' }}>
+                                Кардио: {cardioDetail}
+                              </div>
+                            )}
+                            {holdDetail && (
+                              <div className="mt-0.5 text-[13px]" style={{ color: 'var(--p-on-labels-soft)' }}>
+                                Время: {holdDetail}
+                              </div>
+                            )}
                             {detail && (
                               <div className="mt-0.5 text-[13px]" style={{ color: 'var(--p-on-labels-soft)' }}>
                                 Повторы: {detail}

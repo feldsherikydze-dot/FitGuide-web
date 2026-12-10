@@ -12,7 +12,7 @@ import { ChevronLeft, Play } from 'lucide-react';
 import { useCoachStore, useProgramsStore, useOneRmStore, useProfileStore } from '../core/store';
 import { createSession, applyFeelProgression, loadFeel, setDelta, readinessScore, dayKey, estimateOneRepMax, planReps, replaceSlotIn, suggestWeight } from '../core/coach';
 import { playSignal } from '../core/signal';
-import { cardioDefaults, cardioMinutes, isCardioExercise, workLabel } from '../core/cardio';
+import { cardioDefaults, cardioMinutes, hasSpeed, isCardioExercise, metOf, staticWorkSec, workLabel } from '../core/cardio';
 import { VIDEO_SOURCES, videoSearchUrl } from '../core/videoLinks';
 import { equipmentKind } from '../core/equipment';
 import { EquipmentIcon } from '../components/EquipmentIcon';
@@ -129,7 +129,7 @@ export function WorkoutPage() {
   const { programs, getById, save: savePrograms } = useProgramsStore();
   const oneRm = useOneRmStore();
   const { profile } = useProfileStore();
-  const { exercises, muscleGroups, groupNameById } = useExercises();
+  const { exercises, muscleGroups, groupNameById, loading: exercisesLoading } = useExercises();
 
   const adHocNames = (searchParams.get('names') || '').split('|').map(s => s.trim()).filter(Boolean);
   const adHoc = adHocNames.length > 0;
@@ -152,7 +152,13 @@ export function WorkoutPage() {
     const slots: Slot[] = adHocNames.map(name => {
       const base: Slot = { exercise: name, group: '', reps, rest, sets };
       const ex = exercises.find(e => e.name === name);
-      return isCardioExercise(ex) ? { ...base, ...cardioDefaults(goal) } : base;
+      if (isCardioExercise(ex)) {
+        return { ...base, ...cardioDefaults(goal) };
+      }
+      // Статика «на время»: в базе у неё reps = «30–60 сек». Без этого
+      // «своя тренировка» приходила с reps=10 и таймер не включался.
+      const holdSec = staticWorkSec(ex?.reps || '');
+      return holdSec > 0 && ex?.reps ? { ...base, reps: ex.reps } : base;
     });
     return {
       id: 'adhoc', name: dayTitle, goal: '', level: '', daysPerWeek: 1, weeks: 1,
@@ -219,6 +225,8 @@ export function WorkoutPage() {
   const workSecRef = useRef(0);
   const exSecRef = useRef(0);
   const lastSetSecRef = useRef(0);
+  // Добавка калорий кардио сверх MET 5: скорость учитывается точно.
+  const extraKcalRef = useRef(0);
 
   const checkin = coach.checkins.find(c => c.day === dayKey(Date.now()));
   const score = readinessScore(checkin);
@@ -227,6 +235,9 @@ export function WorkoutPage() {
   // ------------------------------------------------------------ сессия
   useEffect(() => {
     if (!program || !day) return;
+    // База ещё грузится: без неё кардио не узнать, и «своя тренировка» с
+    // кардио создалась бы с тремя подходами по 20 минут. Ждём базу.
+    if (exercisesLoading) return;
     // Свежий список из стора: в StrictMode эффект вызывается дважды, и
     // замыкание с прошлым рендером создало бы сессию-двойник.
     const current = useCoachStore.getState().sessions;
@@ -277,7 +288,7 @@ export function WorkoutPage() {
     useCoachStore.getState().addSession(created);
     setSession(created);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [programId, week, dayTitle, program?.id, day?.title]);
+  }, [programId, week, dayTitle, program?.id, day?.title, exercisesLoading]);
 
   // ------------------------------------------------------------ тикеры
   useEffect(() => {
@@ -325,8 +336,18 @@ export function WorkoutPage() {
   // по таймеру, а не по весу и повторам. Доза — по цели программы.
   const cardio = isCardioExercise(exercise);
   const legacyCardio = cardio && !(rawSlot?.workSec && rawSlot.workSec > 0);
-  const workTotal = Math.max(0, curSlot?.workSec || (cardio ? cardioMinutes(program?.goal) * 60 : 0));
+  // Статика по времени (планка, вис, удержание): таймер и гонг, но без
+  // кардио-полей — вес остаётся, «минуты» не спрашиваем. Время берём из базы
+  // упражнения: «своя тренировка» могла прийти с reps=10 по умолчанию.
+  const staticSec = !cardio
+    ? (staticWorkSec(exercise?.reps || '') || staticWorkSec(curSlot?.reps || ''))
+    : 0;
+  const workTotal = Math.max(0, curSlot?.workSec || (cardio ? cardioMinutes(program?.goal) * 60 : staticSec));
   const timeMode = workTotal > 0;
+  const staticTime = timeMode && !cardio;
+  // Скорость спрашиваем только у бега/ходьбы/велосипеда: она реально
+  // меняет MET. Эллипсу и скакалке поле только мешало бы.
+  const speedMode = cardio && hasSpeed(exercise?.name);
   // В старом слоте могло остаться 3 подхода «по 20 минут»: у кардио подход
   // один, как в APK (Cardio.applyToItem).
   const targetSets = legacyCardio ? 1 : (curItem?.targetSets || curSlot?.sets || 3);
@@ -334,11 +355,18 @@ export function WorkoutPage() {
   const exerciseDone = doneSets >= targetSets;
   const timerLeft = timerEnd === null ? 0 : Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
 
-  // Время подхода вышло — сразу спрашиваем факт, как после таймера в APK.
+  // Время подхода вышло — гонг и сразу факт, как после таймера в APK.
   useEffect(() => {
     if (timerEnd === null || timerLeft > 0) return;
     setTimerEnd(null);
-    playSignal('restOver');
+    playSignal('setTimeUp');
+    if (staticTime) {
+      // Статика: повторов нет — сразу оценка подхода, без окна «минуты».
+      setPendingReps(0);
+      setAwaitingFeel(true);
+      setStartRef.current = Date.now();
+      return;
+    }
     // Кардио: факт — это минуты подхода, а не повторы.
     setRepsValue(String(timeMode
       ? Math.max(1, Math.round(workTotal / 60))
@@ -453,12 +481,18 @@ export function WorkoutPage() {
       : 'Главное — сделано. Шаг за шагом.';
 
   // MET-оценка как в WorkoutSession.kcalPerSec(). Считаем только активное время,
-  // как activeSec: отдых и простой в калории не идут.
-  const kcalPerSec = 5.0 * 3.5 * Math.max(30, profile?.weightKg || 75) / 200 / 60;
+  // как activeSec: отдых и простой в калории не идут. Для кардио со скоростью
+  // берём MET вида (бег 10 км/ч ≈ 10.5), а не общие 5.0.
+  const bodyKg = Math.max(30, profile?.weightKg || 75);
+  const kcalPerSec = 5.0 * 3.5 * bodyKg / 200 / 60;
+  const metNow = metOf(exercise?.name, curItem?.speedKmh);
+  const cardioKcalPerSec = metNow * 3.5 * bodyKg / 200 / 60;
   const liveSec = restEnd === null ? Math.max(0, (Date.now() - setStartRef.current) / 1000) : 0;
-  const kcalWorkout = Math.round((workSecRef.current + liveSec) * kcalPerSec);
+  const kcalWorkout = Math.round((workSecRef.current + liveSec) * kcalPerSec + extraKcalRef.current);
   const kcalExercise = Math.round((exSecRef.current + liveSec) * kcalPerSec);
-  const kcalSet = Math.round(lastSetSecRef.current * kcalPerSec);
+  // «За подход» у кардио — по MET скорости, иначе подход и сумма тренировки
+  // расходились бы в разы.
+  const kcalSet = Math.round(lastSetSecRef.current * (cardio ? cardioKcalPerSec : kcalPerSec));
 
   // Превью следующего упражнения — только на последнем подходе текущего,
   // ровно как nextPreview() в WorkoutActivity.
@@ -540,14 +574,22 @@ export function WorkoutPage() {
     // Раньше здесь подставлялось 40 с, и анализ показывал «план 100%» там,
     // где плана нет вовсе.
     const plannedSec = timeMode ? workTotal : 0;
+    // Кардио: калории подхода — по MET скорости, а не общим 5.0.
+    const setMet = metOf(curItem.exercise, curItem.speedKmh);
+    const setKcal = Math.round(activeSec * setMet * 3.5 * bodyKg / 200 / 60);
+    if (setMet > 5) {
+      extraKcalRef.current += setKcal - Math.round(activeSec * kcalPerSec);
+    }
     const facts = [...(session.setFacts || []), {
       exercise: curItem.exercise,
       feel,
       reps: repsDone,
       weightKg: curItem.weightKg,
+      speedKmh: curItem.speedKmh || 0,
       atMs: Date.now(),
       actualSec: plannedSec > 0 && activeSec > plannedSec + 600 ? plannedSec : activeSec,
       plannedSec,
+      kcal: plannedSec > 0 ? setKcal : undefined,
     }];
     const next: Session = { ...session, items, setFacts: facts };
     setSession(next);
@@ -716,14 +758,20 @@ export function WorkoutPage() {
       return;
     }
     if (!exerciseDone) {
-      // Кардио: сначала обратный отсчёт подхода, потом факт повторов.
+      // Режим времени: сначала обратный отсчёт подхода, потом факт.
       if (timeMode) {
         if (timerEnd === null) {
           setTimerEnd(Date.now() + workTotal * 1000);
           setStartRef.current = Date.now();
           playSignal('setStart');
+        } else if (staticTime) {
+          // Статика: досрочное завершение — сразу оценка, без «минут».
+          setTimerEnd(null);
+          setPendingReps(0);
+          setAwaitingFeel(true);
+          setStartRef.current = Date.now();
         } else {
-          // Досрочное завершение: спрашиваем факт сразу.
+          // Кардио: досрочное завершение — спрашиваем минуты.
           setTimerEnd(null);
           setRepsValue(String(Math.max(1, Math.round(workTotal / 60))));
           setRepsOpen(true);
@@ -893,7 +941,7 @@ export function WorkoutPage() {
           <button onClick={() => setSwapOpen(true)} className="fg-wk-ghost flex-1">
             Заменить упражнение
           </button>
-          {!timeMode && (
+          {!cardio && (
             <button onClick={() => setWeightsOpen(true)} className="fg-wk-ghost flex-1">
               Рабочие веса от 1ПМ
             </button>
@@ -901,7 +949,7 @@ export function WorkoutPage() {
         </div>
 
         {/* Подходы / Повторы / Вес */}
-        <div className={`grid ${timeMode ? 'grid-cols-2' : 'grid-cols-3'} gap-2 mt-[18px]`}>
+        <div className={`grid ${timeMode && !speedMode ? 'grid-cols-2' : 'grid-cols-3'} gap-2 mt-[18px]`}>
           <label className="fg-wk-field">
             <input
               type="number" min={1} max={20}
@@ -911,6 +959,7 @@ export function WorkoutPage() {
             />
             <span>Подходы</span>
           </label>
+          {!staticTime && (
           <label className="fg-wk-field">
             <input
               type="number" min={0}
@@ -920,7 +969,19 @@ export function WorkoutPage() {
             />
             <span>{timeMode ? 'Минуты' : 'Повторы'}</span>
           </label>
-          {!timeMode && (
+          )}
+          {speedMode && (
+          <label className="fg-wk-field">
+            <input
+              type="number" step="0.5" min={0}
+              value={curItem.speedKmh || 0}
+              onChange={e => patchItem({ speedKmh: Math.max(0, parseFloat(e.target.value) || 0) })}
+              className="fg-wk-input text-center fg-tnum text-[18px]"
+            />
+            <span>Скорость, км/ч</span>
+          </label>
+          )}
+          {!cardio && (
           <label className="fg-wk-field">
             <input
               type="number" step="0.5" min={0}
@@ -1008,7 +1069,7 @@ export function WorkoutPage() {
         {/* Калории — только когда тренировка уже началась, как shot.started */}
         {started && (
           <div className="text-center mt-2 text-[13px]" style={{ color: 'var(--p-labels-text)' }}>
-            {timeMode
+            {cardio
               ? `Подходов: ${completedSets} · Повторов: ${session.items.reduce((n, it) => n + it.sets * it.reps, 0)} · Всего: ${kcalWorkout} ккал`
               : `Подход: ${kcalSet} ккал · Упражнение: ${kcalExercise} ккал · Тренировка: ${kcalWorkout} ккал`}
           </div>

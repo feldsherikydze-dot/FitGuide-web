@@ -305,7 +305,7 @@ export function contrastRatio(a: string, b: string): number {
 }
 
 /** Смешение двух цветов: t=0 — a, t=1 — b. */
-function blend(a: string, b: string, t: number): string {
+export function blend(a: string, b: string, t: number): string {
   const ha = a.replace('#', '');
   const hb = b.replace('#', '');
   if (ha.length < 6 || hb.length < 6) return a;

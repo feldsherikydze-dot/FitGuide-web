@@ -116,6 +116,7 @@ export function buildPickerIndex(
   }
 
   for (const ex of exercises || []) {
+    if (!ex || ex.hidden) continue;
     const pair = picker.map?.[ex.id];
     if (!pair || !pair.length) continue;
     const muscle = pair[0] || '';
@@ -146,7 +147,7 @@ export function pickerNodeMatches(
   muscleId: string,
   headId: string,
 ): boolean {
-  if (!ex || !ex.id || !index.muscleOf.has(ex.id)) return false;
+  if (!ex || ex.hidden || !ex.id || !index.muscleOf.has(ex.id)) return false;
   const byMuscle = !!muscleId;
   const byRegion = !!regionId;
   const byHead = !!headId;

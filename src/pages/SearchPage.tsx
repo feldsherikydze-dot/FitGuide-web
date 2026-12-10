@@ -60,6 +60,7 @@ export function SearchPage() {
       }
     }
     for (const e of exercises) {
+      if (e.hidden) continue;
       if (e.name.toLowerCase().includes(q) || (e.target || '').toLowerCase().includes(q)) {
         out.push({
           key: `e:${e.id}`, title: e.name, sub: e.target || '',

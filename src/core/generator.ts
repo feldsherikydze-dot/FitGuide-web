@@ -1388,7 +1388,7 @@ export function generateProgram(opts: GenerateOptions, db: ExercisesDB): Program
     return g ? g.id : null;
   };
   const exercisesOf = (groupId: string): Exercise[] =>
-    db.exercises.filter(e => e.muscleGroup === groupId);
+    db.exercises.filter(e => e.muscleGroup === groupId && !e.hidden);
 
   const p: Program = {
     id: newId(),
