@@ -1,11 +1,12 @@
 {
-  "versionCode": 86,
-  "versionName": "1.86",
+  "versionCode": 87,
+  "versionName": "1.87",
   "apkUrl": "https://feldsherikydze-dot.github.io/FitGuide-web/downloads/FitGuide.apk",
   "force": false,
-  "sha256": "6eb2c67970b51eff01de08fa3571205ec131b6aa27c98a1e09ef73e8e8c93a22",
+  "sha256": "926d7752d3c9af1a3f217c4817c0a4a94dc71f03f9db8bbf5c0444aad99b80d6",
   "minSdk": 24,
   "changes": [
+    "Статика: подсказка после таймера — «отметь, как прошло удержание», а не «сколько повторов»",
     "Заменить упражнение: уровень, снаряжение и звёзды — как в базе",
     "База: 65 дублей с разными названиями скрыты из каталога, picker и генератора",
     "Планка и удержания: гонг по времени, без «минут» и повторов",
