@@ -4,9 +4,10 @@
 // советы, отклонения и кнопка выгрузки отчёта. Арифметика — в core/workAnalysis.
 
 import { useMemo, useState } from 'react';
-import { useCoachStore, useProfileStore } from '../../core/store';
-import { finishedSessions } from '../../core/coach';
-import { useExercises } from '../../hooks/useExercises';
+import { useCoachStore, useProfileStore, useProgramsStore } from '../../core/store';
+import { currentWeek, finishedSessions, phaseForWeek } from '../../core/coach';
+import { useExercises, usePicker } from '../../hooks/useExercises';
+import { analyzePhase, type PlanReport } from '../../core/planAdvisor';
 import {
   buildReport, fmtDur, fmtNum, fmtTonnage, kindByName, volumeNormNote, type ExKind,
 } from '../../core/workAnalysis';
@@ -73,10 +74,13 @@ function hrWithZone(hr: number, age: number): string {
 }
 
 export function AnalysisTab() {
-  const { sessions: allSessions } = useCoachStore();
+  const coach = useCoachStore();
+  const { sessions: allSessions } = coach;
   const { profile } = useProfileStore();
+  const { getById } = useProgramsStore();
   const sessions = finishedSessions(allSessions);
-  const { exercises, muscleGroups } = useExercises();
+  const { exercises, muscleGroups, groupNameById, byName } = useExercises();
+  const picker = usePicker();
   const [periodDays, setPeriodDays] = useState(30);
   const [toast, setToast] = useState<string | null>(null);
   // Свёрнутость разделов — как в Android (AnalysisFragment.applySectionState).
@@ -120,6 +124,35 @@ export function AnalysisTab() {
     [sessions, fromMs, toMs, groupOf, kindOf, profile?.goal, profile?.level],
   );
   const empty = report.isEmpty();
+
+  // План текущей программы — та же фаза, что идёт по календарю (порт Android PlanAdvisor).
+  const program = coach.activeProgramId ? getById(coach.activeProgramId) : null;
+  const plan = useMemo<{ rep: PlanReport; programName: string; phaseLabel: string; week: number } | null>(() => {
+    if (!program) return null;
+    const week = currentWeek(program, coach.activeSince ?? null, now);
+    const phase = phaseForWeek(program, week);
+    if (!phase) return null;
+    const rep = analyzePhase(phase, {
+      picker,
+      groupNameById: groupNameById(),
+      byName: byName(),
+      goal: profile?.goal,
+      level: profile?.level,
+    });
+    if (rep.empty) return null;
+    return { rep, programName: program.name, phaseLabel: phase.label || '', week };
+  }, [program, coach.activeSince, now, picker, groupNameById, byName, profile?.goal, profile?.level]);
+
+  // Строки «мышца | план | факт»: объединение плана и факта, план — сверху.
+  const planRows = useMemo(() => {
+    if (!plan) return [] as Array<{ group: string; plan: number | null; fact: number }>;
+    const planMap = new Map(plan.rep.groupVolume);
+    const factMap = new Map([...report.byMuscle.values()].map(m => [m.group, Math.round(m.setsPerWeek)]));
+    const groups = new Set<string>([...planMap.keys(), ...factMap.keys()]);
+    return [...groups]
+      .map(g => ({ group: g, plan: planMap.has(g) ? planMap.get(g)! : null, fact: factMap.get(g) || 0 }))
+      .sort((a, b) => (b.plan ?? -1) - (a.plan ?? -1) || b.fact - a.fact || a.group.localeCompare(b.group, 'ru'));
+  }, [plan, report]);
 
   const heart = useMemo(() => heartFacts(sessions || [], fromMs, toMs), [sessions, fromMs, toMs]);
 
@@ -225,6 +258,18 @@ export function AnalysisTab() {
         for (const m of [...report.byMuscle.values()].sort((a, b) => b.setsPerWeek - a.setsPerWeek)) {
           const deload = m.deloadWeeks > 0 ? ` (разгрузка ${Math.round(m.setsPerWeekDeload)})` : '';
           lines.push(`${m.group} — ${Math.round(m.setsPerWeek)} подх./нед.${deload}`);
+        }
+      }
+
+      if (plan && planRows.length > 0) {
+        lines.push('');
+        lines.push('== План vs факт ==');
+        const phaseNote = plan.phaseLabel
+          ? `«${plan.programName}» · ${plan.phaseLabel} · неделя ${plan.week}`
+          : `«${plan.programName}» · неделя ${plan.week}`;
+        lines.push(`${phaseNote} · подходов в неделю`);
+        for (const row of planRows) {
+          lines.push(`${row.group} — план ${row.plan ?? '—'} · факт ${row.fact}`);
         }
       }
 
@@ -364,6 +409,39 @@ export function AnalysisTab() {
                       </span>
                     </div>
                   ))}
+              </div>
+            </Card>
+          )}
+
+          {plan && planRows.length > 0 && (
+            <Card>
+              <div className="text-[15px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+                План vs факт
+              </div>
+              <div className="mt-1 text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
+                {plan.phaseLabel
+                  ? `«${plan.programName}» · ${plan.phaseLabel} · неделя ${plan.week}`
+                  : `«${plan.programName}» · неделя ${plan.week}`}
+                {' · '}подходов в неделю
+              </div>
+              <div className="mt-1 grid grid-cols-[1fr_64px_64px] gap-x-2 text-[12px]"
+                style={{ color: 'var(--color-text-secondary)' }}>
+                <span />
+                <span className="text-right">план</span>
+                <span className="text-right">факт</span>
+              </div>
+              <div className="mt-1 space-y-1">
+                {planRows.map(row => (
+                  <div key={row.group} className="grid grid-cols-[1fr_64px_64px] gap-x-2 text-[14px]">
+                    <span style={{ color: 'var(--color-text-secondary)' }}>{row.group}</span>
+                    <span className="text-right" style={{ color: 'var(--color-text-main)', fontWeight: 700 }}>
+                      {row.plan ?? '—'}
+                    </span>
+                    <span className="text-right" style={{ color: 'var(--color-text-main)', fontWeight: 700 }}>
+                      {row.fact}
+                    </span>
+                  </div>
+                ))}
               </div>
             </Card>
           )}

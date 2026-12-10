@@ -4688,8 +4688,8 @@
     {
       "id": "ex108",
       "name": "Мёртвая тяга на прямых ногах (Stiff-Leg Deadlift)",
-      "muscleGroup": "g11",
-      "subgroup": "max",
+      "muscleGroup": "g10",
+      "subgroup": "long",
       "type": "базовое",
       "rating": 5,
       "ratingWhy": "На прямых ногах: растяжение задней цепи",

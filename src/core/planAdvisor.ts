@@ -12,6 +12,11 @@ export interface PlanReport {
   regionVolume: [string, number][];
   /** Мышца (Квадрицепс, Широчайшие…) → подходы в неделю. */
   muscleVolume: [string, number][];
+  /**
+   * Группа каталога (Грудь, Спина, Ноги…) → подходы в неделю. Те же ключи,
+   * что у `buildReport(...).byMuscle`, — по ним строится «План vs факт».
+   */
+  groupVolume: [string, number][];
   totalSets: number;
   empty: boolean;
   /** true — предупреждений нет, план сбалансирован. */
@@ -113,13 +118,14 @@ export interface PlanAdvisorContext {
 /** Разбор фазы: объём по мышцам + подсказки. */
 export function analyzePhase(phase: Phase | null, ctx: PlanAdvisorContext): PlanReport {
   const r: PlanReport = {
-    regionVolume: [], muscleVolume: [], totalSets: 0,
+    regionVolume: [], muscleVolume: [], groupVolume: [], totalSets: 0,
     empty: false, ok: true, tips: [],
   };
   if (!phase) { r.empty = true; return r; }
 
   const schemeSets = parseSets(phase.scheme);
   const byMuscleId = new Map<string, number>();
+  const byGroup = new Map<string, number>();
   const byLabel = new Map<string, number>();
 
   for (const day of phase.days || []) {
@@ -128,10 +134,12 @@ export function analyzePhase(phase: Phase | null, ctx: PlanAdvisorContext): Plan
       if (sets <= 0) sets = 3;
 
       const ex = ctx.byName.get(s.exercise);
+      const label = (s.group && s.group.length) ? s.group : 'Прочее';
       let muscleId: string | null = null;
+      let groupName = '';
 
       if (ex) {
-        const groupName = ctx.groupNameById[ex.muscleGroup] || '';
+        groupName = ctx.groupNameById[ex.muscleGroup] || '';
         const m = pickerMuscleForGroup(groupName);
         if (m) {
           muscleId = m;
@@ -145,9 +153,12 @@ export function analyzePhase(phase: Phase | null, ctx: PlanAdvisorContext): Plan
       if (muscleId) {
         byMuscleId.set(muscleId, (byMuscleId.get(muscleId) || 0) + sets);
       } else {
-        const label = (s.group && s.group.length) ? s.group : 'Прочее';
         byLabel.set(label, (byLabel.get(label) || 0) + sets);
       }
+      // Групповой объём — в таксономии анализа тренировок: по нему
+      // карточка «План vs факт» сопоставляет план с фактом один к одному.
+      const g = groupName || label;
+      byGroup.set(g, (byGroup.get(g) || 0) + sets);
       r.totalSets += sets;
     }
   }
@@ -171,6 +182,9 @@ export function analyzePhase(phase: Phase | null, ctx: PlanAdvisorContext): Plan
   }
   // Незнакомые упражнения — отдельной строкой, чтобы объём не терялся.
   for (const [label, v] of byLabel) r.muscleVolume.push([label, v]);
+
+  // Группы каталога — в порядке первого появления в программе.
+  for (const [name, v] of byGroup) r.groupVolume.push([name, v]);
 
   buildTips(r, picker, byMuscleId, ctx.goal, ctx.level);
   return r;

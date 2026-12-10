@@ -30,7 +30,7 @@ export const SECONDARY_COLORS = [
   '#FF9F1C', // emerald
   '#00B8D9', // ocean
   '#FF6B6B', // indigo
-  '#8E24AA', // berry
+  '#9F45B7', // berry (ночной акцент: #8E24AA на тёмной поверхности даёт 2.3:1)
   '#FFC300', // sunset
   '#20C997', // graphite
   '#F3C20F', // kolizey
@@ -262,13 +262,11 @@ export function presetGradient(): { from: string; to: string } {
 
 /** Контрастный цвет текста на заливке (как ThemeManager.contrastOn). */
 export function contrastOn(hex: string): string {
-  const h = hex.replace('#', '');
-  if (h.length < 6) return '#111111';
-  const r = parseInt(h.slice(0, 2), 16);
-  const g = parseInt(h.slice(2, 4), 16);
-  const b = parseInt(h.slice(4, 6), 16);
-  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return lum > 0.6 ? '#111111' : '#FFFFFF';
+  if (hex.replace('#', '').length < 6) return '#000000';
+  // Не «на глаз», а максимальный контраст по WCAG: на средней бирюзе,
+  // оранжевом и зелёном белый даёт ~3:1, а чёрный — ~5:1.
+  return contrastRatio('#000000', hex) >= contrastRatio('#FFFFFF', hex)
+    ? '#000000' : '#FFFFFF';
 }
 
 /** Яркость по WCAG (как ThemeManager.relativeLuminance). */
