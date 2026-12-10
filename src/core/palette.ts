@@ -69,8 +69,13 @@ export interface PaletteState {
   secondary: number;
   /** Индекс пресета для слота. labelsText: null = наследует контур (A). */
   slots: { outline: number; labelsButtons: number; circleIcons: number; labelsText: number | null };
-  /** Свой RGB (null = выключен). */
+  /** Свой RGB тёмной темы (null = выключен). */
   custom: Record<SlotName, string | null>;
+  /**
+   * Свои цвета светлой темы — как ключи *_light в Android ThemeManager.
+   * undefined — светлая тема наследует тёмную (A/C/D) или берёт белые окна (B).
+   */
+  customLight: Partial<Record<SlotName, string | null>>;
 }
 
 /** Версия схемы палитры. 2 — точные дефолты Android 1.18 (SplashActivity.java). */
@@ -94,6 +99,9 @@ const DEFAULT_PALETTE: PaletteState = {
     circleIcons: '#8FFF00',
     labelsText: null,
   },
+  // Светлая тема по умолчанию ничего не переопределяет: окна белые,
+  // надписи тёмные (авто-контраст), контур и кругляшки — как в тёмной.
+  customLight: {},
 };
 
 let state: PaletteState = loadPalette();
@@ -109,7 +117,25 @@ function loadPalette(): PaletteState {
     ...raw,
     slots: { ...DEFAULT_PALETTE.slots, ...(raw.slots || {}) },
     custom: { ...DEFAULT_PALETTE.custom, ...(raw.custom || {}) },
+    customLight: { ...(raw.customLight || {}) },
   };
+}
+
+/**
+ * Тема, для которой сейчас считаются цвета: явный data-theme, иначе системная.
+ * Как isLightTheme() в Android — palette.ts не зависит от стора, чтобы не
+ * получилось циклического импорта.
+ */
+export function activeTheme(): 'light' | 'dark' {
+  if (typeof document !== 'undefined') {
+    const attr = document.documentElement.dataset.theme;
+    if (attr === 'light' || attr === 'dark') return attr;
+    if (typeof window !== 'undefined'
+      && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
+    }
+  }
+  return 'dark';
 }
 
 export function getPalette(): PaletteState {
@@ -132,11 +158,33 @@ export function setSlotPalette(slot: SlotName, index: number | null) {
 }
 
 export function setSlotCustom(slot: SlotName, rgb: string | null) {
-  commit({ ...state, custom: { ...state.custom, [slot]: rgb } });
+  // Цвет пишем в слот текущей темы: смена цвета в светлой не ломает тёмную
+  // (в Android это ключи с суффиксом _light).
+  if (activeTheme() === 'light') {
+    commit({ ...state, customLight: { ...state.customLight, [slot]: rgb } });
+  } else {
+    commit({ ...state, custom: { ...state.custom, [slot]: rgb } });
+  }
+}
+
+/** Свой цвет слота с учётом темы — для экрана палитры (как getCustom* в Android). */
+export function getSlotCustom(slot: SlotName): string | null {
+  if (activeTheme() === 'light') {
+    const light = state.customLight[slot];
+    if (light !== undefined) return light;
+    // (B) в светлой теме белые окна не наследуют «чёрный» тёмной темы.
+    if (slot === 'labelsButtons') return null;
+  }
+  return state.custom[slot];
 }
 
 export function resetPalette() {
-  commit({ ...DEFAULT_PALETTE });
+  commit({ ...DEFAULT_PALETTE, customLight: {} });
+}
+
+/** Сообщить подписчикам, что сменилась тема: цвета слотов считаются заново. */
+export function notifyPaletteListeners() {
+  listeners.forEach(fn => fn());
 }
 
 /** Затемнение цвета как darken() в Android (factor 0.82). */
@@ -149,18 +197,28 @@ export function darken(hex: string, factor = 0.82): string {
   return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
 }
 
-/** Цвет слота: свой RGB, если задан, иначе цвет пресета. */
+/**
+ * Цвет слота: свой RGB, если задан, иначе цвет пресета.
+ *
+ * Светлая тема повторяет ThemeManager.ensureCache(): окна (B) белые и не
+ * наследуют тёмный кастом, надписи (D) — авто-контраст к окнам. Иначе
+ * получалась «светлая тема» с чёрными карточками и лаймовым текстом.
+ */
 export function slotColor(slot: SlotName): string {
-  const custom = state.custom[slot];
+  const light = activeTheme() === 'light';
+  const custom = getSlotCustom(slot);
   if (custom) return custom;
   switch (slot) {
     case 'outline':
       return SECONDARY_COLORS[state.slots.outline] ?? SECONDARY_COLORS[0];
     case 'labelsButtons':
+      if (light) return '#FFFFFF';
       return PRIMARY_COLORS[state.slots.labelsButtons] ?? PRIMARY_COLORS[0];
     case 'circleIcons':
       return PRIMARY_COLORS[state.slots.circleIcons] ?? PRIMARY_COLORS[0];
     case 'labelsText': {
+      // В светлой теме надписи контрастны белым окнам, а не повторяют контур.
+      if (light) return contrastOn(slotColor('labelsButtons'));
       // (D) по умолчанию повторяет контур (A), как cacheText в ThemeManager.
       const idx = state.slots.labelsText;
       if (idx === null) return slotColor('outline');
@@ -237,6 +295,42 @@ export function onGradient(): string {
     Math.round(((pa & 255) + (pb & 255)) / 2),
   ].map(v => v.toString(16).padStart(2, '0')).join('');
   return wcagLum(mid) > 0.179 ? '#111111' : '#FFFFFF';
+}
+
+/** Коэффициент контраста двух цветов (1..21), как ThemeManager.contrastRatio. */
+export function contrastRatio(a: string, b: string): number {
+  const la = wcagLum(a);
+  const lb = wcagLum(b);
+  const hi = Math.max(la, lb);
+  const lo = Math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Смешение двух цветов: t=0 — a, t=1 — b. */
+function blend(a: string, b: string, t: number): string {
+  const ha = a.replace('#', '');
+  const hb = b.replace('#', '');
+  if (ha.length < 6 || hb.length < 6) return a;
+  const k = Math.max(0, Math.min(1, t));
+  const ch = (i: number) => Math.round(
+    parseInt(ha.slice(i, i + 2), 16) * (1 - k) + parseInt(hb.slice(i, i + 2), 16) * k,
+  );
+  return `#${[0, 2, 4].map(i => ch(i).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * Читаемый вариант палитрового цвета на фоне: сохраняет оттенок, подмешивая
+ * чёрный/белый, пока не наберётся контраст (readableOn в Android). Без него
+ * лаймовый акцент (C) исчезал на белой карточке светлой темы.
+ */
+export function readableOn(fg: string, bg: string, minRatio = 4.5): string {
+  if (contrastRatio(fg, bg) >= minRatio) return fg;
+  const target = contrastOn(bg);
+  for (let step = 1; step <= 10; step++) {
+    const mixed = blend(fg, target, step / 10);
+    if (contrastRatio(mixed, bg) >= minRatio) return mixed;
+  }
+  return target;
 }
 
 /** Тот же цвет с прозрачностью (withAlpha в Android). */

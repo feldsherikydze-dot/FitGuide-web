@@ -11,7 +11,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  slotColor, contrastOn, setSlotCustom, getPalette, subscribePalette,
+  slotColor, contrastOn, setSlotCustom, getSlotCustom, subscribePalette,
   type SlotName,
 } from '../core/palette';
 
@@ -146,10 +146,9 @@ export function PaletteSettings() {
   const [sat, setSat] = useState(0);
   const [val, setVal] = useState(1);
 
-  const palette = getPalette();
-
   const openPicker = (slot: SlotName) => {
-    const custom = palette.custom[slot];
+    // Свой цвет текущей темы; в светлой незаданные A/C/D наследуют тёмные.
+    const custom = getSlotCustom(slot);
     const hsv = rgbToHsv(custom || slotColor(slot));
     setHue(hsv.h);
     setSat(hsv.s);
@@ -164,7 +163,7 @@ export function PaletteSettings() {
     <div>
       <div className="space-y-4">
         {SLOTS.map(slot => {
-          const custom = palette.custom[slot.id];
+          const custom = getSlotCustom(slot.id);
           // Android (buildPaletteGroup): заливка — свой цвет или colorSurface; обводка —
           // статический textMain 3dp; глиф — контраст к заливке, а без цвета — textMain.
           // Исключение — «Надписи»: в Android для (D) цвет передаётся всегда (незаданный

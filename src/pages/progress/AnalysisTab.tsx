@@ -11,7 +11,7 @@ import {
   buildReport, fmtDur, fmtNum, fmtTonnage, kindByName, volumeNormNote, type ExKind,
 } from '../../core/workAnalysis';
 import {
-  Card, Hint, PrimaryButton, Toast,
+  Card, Chevron, Hint, PrimaryButton, Toast,
 } from './common';
 import { normalizeExerciseKey } from '../../core/exercises';
 
@@ -79,6 +79,9 @@ export function AnalysisTab() {
   const { exercises, muscleGroups } = useExercises();
   const [periodDays, setPeriodDays] = useState(30);
   const [toast, setToast] = useState<string | null>(null);
+  // Свёрнутость разделов — как в Android (AnalysisFragment.applySectionState).
+  const [exCollapsed, setExCollapsed] = useState(false);
+  const [tipsCollapsed, setTipsCollapsed] = useState(false);
 
   const now = Date.now();
   const fromMs = now - periodDays * 24 * 3600 * 1000;
@@ -150,10 +153,10 @@ export function AnalysisTab() {
     return parts.join(' · ');
   };
 
-  const exerciseDetail = (st: {
+  /** Строка цифр подхода: подходы · среднее · темп · план · за тренировку. */
+  const exerciseStats = (st: {
     sets: number; avgSecPerSet: number; planPct: number;
     tempoSecPerRep: number; setsPerSession: number;
-    repsPlan: number; repsDone: number; repsSets: number;
     kind: ExKind;
   }): string => {
     const parts = [`подходов ${st.sets}`];
@@ -168,10 +171,29 @@ export function AnalysisTab() {
     }
     if (st.planPct > 0) parts.push(`${Math.round(st.planPct)} % от плана`);
     if (st.setsPerSession > 0) parts.push(`${Math.round(st.setsPerSession)} за тренировку`);
-    if (st.kind === 'dynamic' && st.repsSets > 0 && st.repsPlan > 0) {
-      parts.push(`повторы ${Math.round(st.repsDone / st.repsSets)} из ${Math.round(st.repsPlan / st.repsSets)}`);
-    }
     return parts.join(' · ');
+  };
+
+  /** Отдельная строка факта: сколько повторов сделано против плана. */
+  const exerciseReps = (st: {
+    repsPlan: number; repsDone: number; repsSets: number; kind: ExKind;
+  }): string | null => {
+    if (st.kind !== 'dynamic' || st.repsSets <= 0 || st.repsPlan <= 0) return null;
+    const done = Math.round(st.repsDone / st.repsSets);
+    const plan = Math.round(st.repsPlan / st.repsSets);
+    return `Повторы: ${done} из ${plan}`;
+  };
+
+  /** Полная строка для выгрузки: статистика + повторы. */
+  const exerciseDetail = (st: {
+    sets: number; avgSecPerSet: number; planPct: number;
+    tempoSecPerRep: number; setsPerSession: number;
+    repsPlan: number; repsDone: number; repsSets: number;
+    kind: ExKind;
+  }): string => {
+    const stats = exerciseStats(st);
+    const reps = exerciseReps(st);
+    return reps ? `${stats} · ${reps}` : stats;
   };
 
   const exerciseWeight = (st: { weightFirst: number; weightLast: number; weightDeltaPct: number }): string | null => {
@@ -370,47 +392,80 @@ export function AnalysisTab() {
           )}
 
           <Card>
-            <div className="text-[15px] font-bold" style={{ color: 'var(--color-text-main)' }}>
-              По упражнениям
-            </div>
-            {report.sets === 0 && (
-              <p className="mt-1.5 text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
-                Факты по подходам появятся после тренировок по времени под нагрузкой
-              </p>
-            )}
-            <div className="mt-2">
-              {[...report.byExercise.values()].map((st, i) => (
-                <div key={st.exercise}>
-                  {i > 0 && <div className="h-px my-2.5" style={{ background: 'var(--color-outline)' }} />}
-                  <div className="text-[14px] font-bold" style={{ color: 'var(--color-text-main)' }}>
-                    {st.exercise}
-                  </div>
-                  <div className="text-[13px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
-                    {exerciseDetail(st)}
-                  </div>
-                  {exerciseWeight(st) && (
-                    <div className="text-[13px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
-                      {exerciseWeight(st)}
-                    </div>
-                  )}
+            <button
+              type="button"
+              onClick={() => setExCollapsed(v => !v)}
+              className="w-full min-h-[44px] flex items-center gap-2 text-left active:opacity-90"
+            >
+              <div className="flex-1 text-[15px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+                По упражнениям
+              </div>
+              <Chevron open={!exCollapsed} />
+            </button>
+            {!exCollapsed && (
+              <>
+                {report.sets === 0 && (
+                  <p className="mt-1.5 text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
+                    Факты по подходам появятся после тренировок по времени под нагрузкой
+                  </p>
+                )}
+                <div className="mt-2">
+                  {[...report.byExercise.values()].map((st, i) => {
+                    const reps = exerciseReps(st);
+                    const weight = exerciseWeight(st);
+                    return (
+                      <div key={st.exercise}>
+                        {i > 0 && <div className="h-px my-2.5" style={{ background: 'var(--color-outline)' }} />}
+                        <div className="text-[14px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+                          {st.exercise}
+                        </div>
+                        <div className="text-[13px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
+                          {exerciseStats(st)}
+                        </div>
+                        {reps && (
+                          <div className="text-[13px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
+                            {reps}
+                          </div>
+                        )}
+                        {weight && (
+                          <div className="text-[13px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
+                            {weight}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
+              </>
+            )}
           </Card>
 
           {report.tips.length > 0 && (
             <Card>
-              <div className="text-[15px] font-bold" style={{ color: 'var(--color-text-main)' }}>
-                Что делать дальше
-              </div>
-              <div className="mt-1.5 space-y-2">
-                {report.tips.map((t, i) => (
-                  <div key={i}>
-                    <div className="text-[14px] font-bold" style={{ color: 'var(--color-text-main)' }}>{t.title}</div>
-                    <div className="text-[13px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>{t.text}</div>
-                  </div>
-                ))}
-              </div>
+              <button
+                type="button"
+                onClick={() => setTipsCollapsed(v => !v)}
+                className="w-full min-h-[44px] flex items-center gap-2 text-left active:opacity-90"
+              >
+                <div className="flex-1 text-[15px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+                  Что делать дальше
+                </div>
+                <Chevron open={!tipsCollapsed} />
+              </button>
+              {!tipsCollapsed && (
+                <div className="mt-1.5 space-y-2">
+                  {report.tips.map((t, i) => (
+                    <div key={i}>
+                      <div className="text-[14px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+                        — {t.title}
+                      </div>
+                      <div className="pl-[14px] text-[13px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
+                        {t.text}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Card>
           )}
 

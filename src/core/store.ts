@@ -10,6 +10,7 @@ import type {
   Program, Session, Checkin, CoachState, UserProfile, Assessment, JournalEntry, BodyLogEntry, PrEntry,
 } from '../data/types';
 import { KEYS, getJSON, setJSON } from './storage';
+import { notifyPaletteListeners } from './palette';
 
 // ------------------------------------------------------------------ Хранилище
 //
@@ -419,6 +420,9 @@ function applyTheme(t: 'light' | 'dark' | 'system') {
     root.setAttribute('data-theme', t);
   }
   syncBrowserChrome(t);
+  // Цвета слотов зависят от темы (светлая: белые окна и тёмные надписи) —
+  // без уведомления usePaletteVars оставил бы в CSS переменные старой темы.
+  notifyPaletteListeners();
 }
 
 interface UIState {

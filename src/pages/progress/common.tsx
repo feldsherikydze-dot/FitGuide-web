@@ -153,12 +153,35 @@ export function DialogAction({ children, onClick, strong }: {
   );
 }
 
+/** Шеврон сворачиваемых карточек: вправо — закрыто, вниз — открыто. */
+export function Chevron({ open, color = 'var(--color-text-secondary)' }: {
+  open: boolean; color?: string;
+}) {
+  return (
+    <svg
+      width={24}
+      height={24}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="flex-shrink-0"
+      style={{ transform: open ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 160ms ease' }}
+    >
+      <path d="M9 6l6 6-6 6" />
+    </svg>
+  );
+}
+
 export function Toast({ text }: { text: string | null }) {
   if (!text) return null;
   return (
     <div
-      className="fixed left-1/2 -translate-x-1/2 bottom-24 px-4 py-2 rounded-full text-[13px] font-medium text-white z-[60] max-w-[90vw] text-center"
-      style={{ background: 'var(--p-labels)' }}
+      className="fixed left-1/2 -translate-x-1/2 bottom-24 px-4 py-2 rounded-full text-[13px] font-medium z-[60] max-w-[90vw] text-center"
+      style={{ background: 'var(--p-labels)', color: 'var(--p-on-labels)' }}
     >
       {text}
     </div>
