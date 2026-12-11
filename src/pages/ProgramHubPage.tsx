@@ -1,8 +1,7 @@
 // FitGuide Web — хаб «Программы» (порт ProgramHubActivity + activity_program_hub.xml)
 //
-// Точная копия Android: шапка «Программы» с подзаголовком, раздел «Разделы»,
-// карточки тренера, моих программ, легенд, генератора и своей сборки,
-// затем раздел «Учёба» с базой упражнений.
+// Точная копия Android: шапка «Программы» с подзаголовком и раздел «Разделы»:
+// карточки тренера, моих программ, легенд, генератора и своей сборки.
 
 import { useNavigate } from 'react-router-dom';
 import { PageHeader, HubCard, HubSection, asset } from '../components/ui';
@@ -14,7 +13,7 @@ export function ProgramHubPage() {
     <div className="max-w-2xl mx-auto pb-4 w-full max-w-full">
       <PageHeader
         title="Программы"
-        subtitle="Лучшие программы и база упражнений"
+        subtitle="Лучшие программы, генератор и своя сборка"
         onBack={() => navigate('/')}
         right={null}
       />
@@ -50,14 +49,6 @@ export function ProgramHubPage() {
           title="Своя сборка"
           subtitle="Собрать тренировочный комплекс из упражнений"
           onClick={() => navigate('/programs/custom')}
-        />
-
-        <HubSection>Учёба</HubSection>
-        <HubCard
-          icon={asset('icons/ic_knowledge.svg')}
-          title="База упражнений"
-          subtitle="Изучай упражнения по мышечным группам"
-          onClick={() => navigate('/exercises')}
         />
       </div>
     </div>

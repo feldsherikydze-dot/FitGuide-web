@@ -3,9 +3,10 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
-import { Calendar, Plus, Trash2, NotebookPen, Ruler, TrendingUp, X, Check, ChevronLeft } from 'lucide-react';
+import { Calendar, Plus, Trash2, NotebookPen, Ruler, TrendingUp, X, Check, ChevronLeft, Download } from 'lucide-react';
 import { useCoachStore, useJournalStore, useBodyLogStore, useProfileStore } from '../core/store';
-import { finishedSessions, tonnage } from '../core/coach';
+import { useExercises } from '../hooks/useExercises';
+import { finishedSessions, tonnage, plural } from '../core/coach';
 import { newId } from '../core/ids';
 import type { JournalEntry, BodyLogEntry } from '../data/types';
 
@@ -161,8 +162,51 @@ function JournalView() {
     setTitle(''); setText(''); setAdding(false);
   };
 
+  // CSV всего журнала: по строке на упражнение (или заметку), с тонной.
+  const exportCsv = () => {
+    const esc = (v: string) => (/[;"\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
+    const rows: string[][] = [[
+      'Дата', 'Тренировка', 'Упражнение', 'Вес кг', 'Повторы', 'Подходы', 'Тоннаж кг', 'Заметка',
+    ]];
+    for (const e of entries) {
+      const d = new Date(e.date).toLocaleString('ru-RU');
+      if (e.items?.length) {
+        for (const it of e.items) {
+          rows.push([
+            d, e.title || '', it.exercise || '',
+            String(it.weightKg || 0), String(it.reps || 0), String(it.sets || 1),
+            String((it.weightKg || 0) * (it.reps || 0) * (it.sets || 1)),
+            e.text || '',
+          ]);
+        }
+      } else {
+        rows.push([d, e.title || '', '', '', '', '', '', e.text || '']);
+      }
+    }
+    const csv = '\uFEFF' + rows.map(r => r.map(esc).join(';')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fitguide-journal-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-3">
+      <div className="flex justify-end">
+        <button
+          onClick={exportCsv}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] active:bg-black/5"
+          style={{ color: 'var(--p-labels-text)', border: '1px solid var(--p-outline)' }}
+        >
+          <Download className="w-4 h-4" /> Экспорт CSV
+        </button>
+      </div>
+
+      <WeeklyVolumeCard />
+
       <div className="bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)] p-4">
         {adding ? (
           <div className="space-y-3">
@@ -337,6 +381,69 @@ function Stat({ label, value }: { label: string; value: string }) {
     <div className="p-3 bg-[var(--p-labels)] border border-[var(--p-outline)] rounded-lg text-center">
       <p className="text-xs text-[var(--color-text-secondary)]">{label}</p>
       <p className="font-bold text-[var(--p-labels-text)]">{value}</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- объём
+
+/** Недельный объём по мышечным группам из журнала (подходы за 7 дней). */
+function WeeklyVolumeCard() {
+  const { entries } = useJournalStore();
+  const { exercises, muscleGroups } = useExercises();
+
+  const rows = useMemo(() => {
+    const cutoff = Date.now() - 7 * 24 * 3600 * 1000;
+    const setsByGroup = new Map<string, number>();
+    for (const e of entries) {
+      if (e.date < cutoff) continue;
+      for (const it of e.items || []) {
+        const name = (it.exercise || '').trim().toLowerCase();
+        const ex = exercises.find(x => x.name.trim().toLowerCase() === name);
+        if (!ex) continue;
+        setsByGroup.set(ex.muscleGroup,
+          (setsByGroup.get(ex.muscleGroup) || 0) + Math.max(1, it.sets || 1));
+      }
+    }
+    return [...setsByGroup.entries()]
+      .map(([gid, sets]) => ({
+        name: muscleGroups.find(g => g.id === gid)?.name || gid,
+        sets,
+      }))
+      .sort((a, b) => b.sets - a.sets);
+  }, [entries, exercises, muscleGroups]);
+
+  return (
+    <div className="bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)] p-4">
+      <div className="text-[14px] font-semibold" style={{ color: 'var(--color-text-main)' }}>
+        Объём по мышцам за 7 дней
+      </div>
+      {rows.length === 0 ? (
+        <div className="mt-1 text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
+          Пока нет тренировок за последние 7 дней.
+        </div>
+      ) : (
+        <div className="mt-2 space-y-1.5">
+          {rows.map(r => (
+            <div key={r.name}>
+              <div className="flex items-center justify-between text-[12px]" style={{ color: 'var(--color-text-main)' }}>
+                <span>{r.name}</span>
+                <span>{r.sets} {plural(r.sets, 'подход', 'подхода', 'подходов')}</span>
+              </div>
+              <div className="mt-0.5 h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--p-outline)' }}>
+                <div style={{
+                  width: `${Math.min(100, (r.sets / 20) * 100)}%`,
+                  height: '100%',
+                  background: 'var(--p-circle)',
+                }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="mt-2 text-[11px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
+        Ориентир: 10–20 подходов в неделю на группу. Больше — уже много, меньше — есть куда расти.
+      </div>
     </div>
   );
 }

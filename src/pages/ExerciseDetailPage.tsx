@@ -5,6 +5,7 @@
 import { useMemo } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useExercises } from '../hooks/useExercises';
+import { useJournalStore } from '../core/store';
 import { humanMuscle, isBasicExercise, ratingStars, ratingText } from '../core/exercises';
 import { equipmentKind } from '../core/equipment';
 import { MuscleIcon } from '../components/MuscleIcon';
@@ -291,6 +292,9 @@ export function ExerciseDetailPage() {
           </>
         )}
 
+        {/* История упражнения: e1RM по тренировкам, последние подходы, плато. */}
+        <ExerciseHistoryCard name={ex.name} onTrain={fromWorkout ? undefined : train} />
+
         {/* Техника: видео — подборка по названию упражнения (VK / YouTube).
             Текст 1:1 с Android: строка подсказки дословно та же. */}
         <div className="rounded-[18px] p-[18px]" style={cardStyle}>
@@ -340,6 +344,147 @@ export function ExerciseDetailPage() {
           </>
         )}
 
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- история
+
+interface HistorySession {
+  date: number;
+  weight: number;
+  reps: number;
+  sets: number;
+  e1rm: number;
+}
+
+/** История упражнения: лучший e1RM, график по тренировкам и последние подходы. */
+function ExerciseHistoryCard({ name, onTrain }: { name: string; onTrain?: () => void }) {
+  const { entries } = useJournalStore();
+
+  const sessions = useMemo(() => {
+    const key = name.trim().toLowerCase();
+    const list: HistorySession[] = [];
+    for (const e of entries) {
+      for (const it of e.items || []) {
+        if ((it.exercise || '').trim().toLowerCase() !== key) continue;
+        const reps = it.reps || 0;
+        const weight = it.weightKg || 0;
+        list.push({
+          date: e.date,
+          weight,
+          reps,
+          sets: it.sets || 1,
+          e1rm: weight > 0 && reps > 0 ? weight * (1 + reps / 30) : 0,
+        });
+      }
+    }
+    list.sort((a, b) => a.date - b.date);
+    return list;
+  }, [entries, name]);
+
+  const best = sessions.reduce((m, s) => Math.max(m, s.e1rm), 0);
+  const last = sessions[sessions.length - 1];
+  const weighted = sessions.filter(s => s.e1rm > 0);
+  const chart = weighted.slice(-12);
+
+  let plateau = false;
+  if (weighted.length >= 3) {
+    const tail = weighted.slice(-3).map(s => s.e1rm);
+    const mx = Math.max(...tail);
+    const mn = Math.min(...tail);
+    plateau = mx > 0 && mx - mn <= mx * 0.01;
+  }
+
+  const fmt = (v: number) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1));
+  const dateLabel = (ts: number) =>
+    new Date(ts).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+  const rowText = (s: HistorySession) => {
+    const w = s.weight > 0 ? `${fmt(s.weight)} кг` : 'свой вес';
+    const reps = s.reps > 0 ? String(s.reps) : '—';
+    return `${dateLabel(s.date)} · ${w} × ${reps}${s.e1rm > 0 ? ` · e1RM ${fmt(s.e1rm)} кг` : ''}`;
+  };
+
+  let coords: { x: number; y: number }[] = [];
+  if (chart.length >= 2) {
+    const min = Math.min(...chart.map(s => s.e1rm));
+    const max = Math.max(...chart.map(s => s.e1rm));
+    const span = max - min || 1;
+    coords = chart.map((s, i) => ({
+      x: (i / (chart.length - 1)) * 100,
+      y: 38 - ((s.e1rm - min) / span) * 34,
+    }));
+  }
+
+  return (
+    <div>
+      <div className="pt-3 text-[16px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+        История упражнения
+      </div>
+      <div className="rounded-[18px] p-[18px]" style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)' }}>
+        {sessions.length === 0 ? (
+          <>
+            <div className="text-[13px] leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
+              Здесь появятся ваши подходы, график e1RM и динамика. Выполните упражнение в тренировке — карточка оживёт.
+            </div>
+            {onTrain && (
+              <button onClick={onTrain} className="fg-btn fg-btn-primary mt-3 px-4 py-2.5">
+                Тренировать
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="text-[13px] leading-relaxed" style={{ color: 'var(--color-text-main)' }}>
+              {best > 0 && <div>Лучший e1RM: <b>{fmt(best)} кг</b></div>}
+              {last && <div className="mt-0.5">Последний раз: {rowText(last)}</div>}
+            </div>
+            {coords.length > 0 && (
+              <div className="relative mt-3" style={{ height: 110 }}>
+                <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="absolute inset-0 w-full h-full"
+                  aria-hidden="true">
+                  <polyline
+                    points={coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ')}
+                    fill="none"
+                    stroke="var(--p-circle)"
+                    strokeWidth={1.6}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+                {coords.map((c, i) => (
+                  <span
+                    key={i}
+                    style={{
+                      position: 'absolute',
+                      left: `${c.x}%`,
+                      top: `${(c.y / 40) * 100}%`,
+                      width: 6,
+                      height: 6,
+                      borderRadius: 99,
+                      background: 'var(--p-circle)',
+                      transform: 'translate(-50%, -50%)',
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+            {plateau && (
+              <div className="mt-2 text-[12px] leading-snug" style={{ color: 'var(--p-labels-text)' }}>
+                Похоже на плато: e1RM не растёт 3 тренировки подряд. Попробуйте +1–2 кг или +1 повтор, либо разгрузку.
+              </div>
+            )}
+            <div className="mt-2.5 space-y-1">
+              {sessions.slice(-5).reverse().map((s, i) => (
+                <div key={i} className="text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
+                  {rowText(s)}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

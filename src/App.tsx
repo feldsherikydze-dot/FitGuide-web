@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { HashRouter, Routes, Route, useNavigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { SplashPage } from './pages/SplashPage';
 import { HubPage } from './pages/HubPage';
@@ -22,6 +22,7 @@ import { DiaryPage } from './pages/DiaryPage';
 import { NutritionHubPage } from './pages/NutritionHubPage';
 import { SportPitDetailPage } from './pages/SportPitDetailPage';
 import { KnowledgePage, KnowledgeDetailPage } from './pages/KnowledgePage';
+import { AnatomyPage, AnatomyDetailPage } from './pages/AnatomyPage';
 import { SearchPage } from './pages/SearchPage';
 import { TimerPage } from './pages/TimerPage';
 import { MusicPage } from './pages/MusicPage';
@@ -56,6 +57,11 @@ function AppRoutes() {
         <Route path="/nutrition" element={<NutritionHubPage />} />
         <Route path="/sportpit/:key" element={<SportPitDetailPage />} />
         <Route path="/knowledge" element={<KnowledgePage />} />
+        <Route path="/atlas" element={<AnatomyPage />} />
+        <Route path="/atlas/:id" element={<AnatomyDetailPage />} />
+        {/* Старый адрес атласа остаётся рабочим: на него могут вести закладки. */}
+        <Route path="/knowledge/anatomy" element={<Navigate to="/atlas" replace />} />
+        <Route path="/knowledge/anatomy/:id" element={<AnatomyDetailPage />} />
         <Route path="/knowledge/:number" element={<KnowledgeDetailPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/timer" element={<TimerPage />} />

@@ -23,11 +23,11 @@ const TOOLS: ToolDef[] = [
   { key: 'workout', title: 'Карманный тренер', subtitle: 'Подсказки, прогрессия и старт тренировки', icon: asset('icons/ic_tool_coach.svg'), to: '/coach' },
   { key: 'music', title: 'Музыка', subtitle: 'Плеер: своя музыка, радио, онлайн', icon: asset('icons/ic_tool_music.svg'), to: '/music' },
   { key: 'myprogress', title: 'Мой прогресс', subtitle: 'Тренировки, рекорды и тело', icon: asset('icons/ic_tool_progress.svg'), to: '/progress' },
-  { key: 'programs', title: 'Программы', subtitle: 'Лучшие программы, генератор и база', icon: asset('icons/ic_tool_program.svg'), to: '/programs' },
+  { key: 'programs', title: 'Программы', subtitle: 'Лучшие программы, генератор и своя сборка', icon: asset('icons/ic_tool_program.svg'), to: '/programs' },
   { key: 'search', title: 'Поиск', subtitle: 'Поиск по всей базе упражнений', icon: asset('icons/ic_search.svg'), to: '/search' },
   { key: 'nutrition', title: 'Питание', subtitle: 'Калории, БЖУ и спортпит', icon: asset('icons/ic_tool_kbju.svg'), to: '/nutrition' },
   { key: 'timer', title: 'Таймер', subtitle: 'Часы, секундомер, таймер отдыха', icon: asset('icons/ic_tool_timer.svg'), to: '/timer' },
-  { key: 'profile', title: 'Профиль', subtitle: 'Анкета, цель и немного о себе', icon: asset('icons/ic_tool_profile.svg'), to: '/profile' },
+  { key: 'atlas', title: 'Атлас', subtitle: 'Мышцы, пучки и упражнения', icon: asset('icons/ic_tool_atlas.svg'), to: '/atlas' },
   { key: 'knowledge', title: 'Библиотека', subtitle: 'Энциклопедия: тренинг, питание, наука', icon: asset('icons/ic_knowledge.svg'), to: '/knowledge' },
   { key: 'settings', title: 'Настройки', subtitle: 'Темы, музыка, общие настройки', icon: asset('icons/ic_settings.svg'), to: '/settings' },
 ];
@@ -148,8 +148,14 @@ export function HubPage() {
 
   // Сохранённый порядок ярлыков (как tools_customize в Android)
   useEffect(() => {
-    const saved = getJSON<string[]>(KEYS.TOOL_ORDER, []);
+    let saved = getJSON<string[]>(KEYS.TOOL_ORDER, []);
     if (saved.length) {
+      // Плитка «Профиль» ушла с главного (профиль открывается иконкой сверху),
+      // на её место встаёт «Атлас» — иначе у тех, кто переставлял ярлыки,
+      // новая плитка уезжала бы в конец.
+      if (saved.includes('profile') && !saved.includes('atlas')) {
+        saved = saved.map(k => (k === 'profile' ? 'atlas' : k));
+      }
       const known = saved.filter(k => TOOLS.some(t => t.key === k));
       const rest = TOOLS.map(t => t.key).filter(k => !known.includes(k));
       setOrder([...known, ...rest]);
