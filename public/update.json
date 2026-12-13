@@ -3,7 +3,7 @@
   "versionName": "1.93",
   "apkUrl": "https://feldsherikydze-dot.github.io/FitGuide-web/downloads/FitGuide.apk",
   "force": false,
-  "sha256": "5f1a08765f8665a7adf31a83b7fe3f338cb3829d66c8b3e3c9e525870cab2fa1",
+  "sha256": "2a105a758fbd8bb0d477997318039073bce299cbbb0147f0519c445e3422a7f5",
   "minSdk": 24,
   "changes": [
     "«Журнал» прокручивается целиком: сводка и объём по мышцам уезжают вверх, как в «Анализе» — экран не делят с записью",
