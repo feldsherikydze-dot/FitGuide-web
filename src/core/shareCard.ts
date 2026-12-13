@@ -5,6 +5,7 @@
 
 import type { Exercise, JournalEntry } from '../data/types';
 import { computeVolume, statusColor, type VolumeRow } from './volume';
+import { planLine } from './journalPlan';
 import type { CoachReportData } from './report';
 
 const W = 1080;
@@ -172,9 +173,7 @@ export function dayCardPng(
     y += 34;
     setFont(ctx, 30, 400);
     ctx.fillStyle = p.dim;
-    const sub = it.weightKg > 0.01
-      ? `${Math.max(1, it.sets || 1)}×${it.reps} · ${fmtNum(it.weightKg)} кг`
-      : `${Math.max(1, it.sets || 1)}×${it.reps} · своё тело`;
+    const sub = planLine(e, it) ?? `Подходов: ${Math.max(1, it.sets || 1)}`;
     ctx.fillText(sub, M, y);
   }
 

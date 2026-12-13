@@ -9,6 +9,7 @@ import { useExercises } from '../hooks/useExercises';
 import { finishedSessions, tonnage, plural } from '../core/coach';
 import { newId } from '../core/ids';
 import { computeVolume, statusColor, weekEntries } from '../core/volume';
+import { planLine } from '../core/journalPlan';
 import { buildCoachReport } from '../core/report';
 import {
   dayCardPng, reportCardPng, journalCsv, downloadBlob, downloadText, dayFileStamp,
@@ -286,7 +287,7 @@ function JournalView() {
             <div className="mt-2 space-y-1">
               {e.items.map((it, i) => (
                 <div key={i} className="text-sm text-[var(--color-text-secondary)]">
-                  {it.exercise}: {it.sets || 1} × {it.reps} · {it.weightKg} кг
+                  {it.exercise}: {planLine(e, it) ?? `Подходов: ${Math.max(1, it.sets || 1)}`}
                 </div>
               ))}
             </div>

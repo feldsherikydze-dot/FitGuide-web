@@ -1,11 +1,11 @@
-﻿// FitGuide Web — Service Worker (офлайн-работа PWA)
+// FitGuide Web — Service Worker (офлайн-работа PWA)
 //
 // ВАЖНО: все пути относительные. Приложение может лежать в подпапке
 // (https://user.github.io/repo/) — абсолютный '/index.html' даёт 404,
 // cache.addAll падает целиком, SW не устанавливается, и браузер
 // не считает приложение устанавливаемым (ярлык открывается во вкладке).
 
-const CACHE_NAME = 'fitguide-v2.11';
+const CACHE_NAME = 'fitguide-v2.12';
 
 const STATIC_ASSETS = [
   './',
