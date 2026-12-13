@@ -23,6 +23,7 @@ const TOOLS: ToolDef[] = [
   { key: 'workout', title: 'Карманный тренер', subtitle: 'Подсказки, прогрессия и старт тренировки', icon: asset('icons/ic_tool_coach.svg'), to: '/coach' },
   { key: 'music', title: 'Музыка', subtitle: 'Плеер: своя музыка, радио, онлайн', icon: asset('icons/ic_tool_music.svg'), to: '/music' },
   { key: 'myprogress', title: 'Мой прогресс', subtitle: 'Тренировки, рекорды и тело', icon: asset('icons/ic_tool_progress.svg'), to: '/progress' },
+  { key: 'diary', title: 'Дневник', subtitle: 'Календарь тренировок, записи и замеры тела', icon: asset('icons/ic_tool_diary.svg'), to: '/diary' },
   { key: 'programs', title: 'Программы', subtitle: 'Лучшие программы, генератор и своя сборка', icon: asset('icons/ic_tool_program.svg'), to: '/programs' },
   { key: 'search', title: 'Поиск', subtitle: 'Поиск по всей базе упражнений', icon: asset('icons/ic_search.svg'), to: '/search' },
   { key: 'nutrition', title: 'Питание', subtitle: 'Калории, БЖУ и спортпит', icon: asset('icons/ic_tool_kbju.svg'), to: '/nutrition' },

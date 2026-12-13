@@ -301,6 +301,8 @@ export function JournalTab() {
                           .map(f => {
                             const parts = [`${f.reps} мин`];
                             if ((f.speedKmh || 0) > 0) parts.push(`${(f.speedKmh as number).toFixed(1)} км/ч`);
+                            if ((f.gradePct || 0) > 0) parts.push(`${Math.round(f.gradePct as number)}%`);
+                            if ((f.resistance || 0) > 0) parts.push(`ур. ${f.resistance}`);
                             if ((f.kcal || 0) > 0) parts.push(`${Math.round(f.kcal as number)} ккал`);
                             return parts.join(' · ');
                           })

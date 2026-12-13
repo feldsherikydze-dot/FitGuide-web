@@ -12,7 +12,7 @@ import { ChevronLeft, Play } from 'lucide-react';
 import { useCoachStore, useProgramsStore, useOneRmStore, useProfileStore } from '../core/store';
 import { createSession, applyFeelProgression, loadFeel, setDelta, readinessScore, dayKey, estimateOneRepMax, planReps, replaceSlotIn, suggestWeight } from '../core/coach';
 import { playSignal } from '../core/signal';
-import { cardioDefaults, cardioMinutes, hasSpeed, isCardioExercise, metOf, staticWorkSec, workLabel } from '../core/cardio';
+import { cardioDefaults, cardioMinutes, hasSpeed, hasGrade, hasResistance, isCardioExercise, metOf, staticWorkSec, workLabel } from '../core/cardio';
 import { VIDEO_SOURCES, videoSearchUrl } from '../core/videoLinks';
 import { equipmentKind } from '../core/equipment';
 import { EquipmentIcon } from '../components/EquipmentIcon';
@@ -348,6 +348,10 @@ export function WorkoutPage() {
   // Скорость спрашиваем только у бега/ходьбы/велосипеда: она реально
   // меняет MET. Эллипсу и скакалке поле только мешало бы.
   const speedMode = cardio && hasSpeed(exercise?.name);
+  // Наклон/сопротивление: у бега и ходьбы — %, у тренажёров — уровень 1–10.
+  const gradeMode = cardio && hasGrade(exercise?.name);
+  const resistMode = cardio && hasResistance(exercise?.name);
+  const loadMode = gradeMode || resistMode;
   // В старом слоте могло остаться 3 подхода «по 20 минут»: у кардио подход
   // один, как в APK (Cardio.applyToItem).
   const targetSets = legacyCardio ? 1 : (curItem?.targetSets || curSlot?.sets || 3);
@@ -486,7 +490,7 @@ export function WorkoutPage() {
   // берём MET вида (бег 10 км/ч ≈ 10.5), а не общие 5.0.
   const bodyKg = Math.max(30, profile?.weightKg || 75);
   const kcalPerSec = 5.0 * 3.5 * bodyKg / 200 / 60;
-  const metNow = metOf(exercise?.name, curItem?.speedKmh);
+  const metNow = metOf(exercise?.name, curItem?.speedKmh, curItem?.gradePct, curItem?.resistance);
   const cardioKcalPerSec = metNow * 3.5 * bodyKg / 200 / 60;
   const liveSec = restEnd === null ? Math.max(0, (Date.now() - setStartRef.current) / 1000) : 0;
   const kcalWorkout = Math.round((workSecRef.current + liveSec) * kcalPerSec + extraKcalRef.current);
@@ -576,7 +580,7 @@ export function WorkoutPage() {
     // где плана нет вовсе.
     const plannedSec = timeMode ? workTotal : 0;
     // Кардио: калории подхода — по MET скорости, а не общим 5.0.
-    const setMet = metOf(curItem.exercise, curItem.speedKmh);
+    const setMet = metOf(curItem.exercise, curItem.speedKmh, curItem.gradePct, curItem.resistance);
     const setKcal = Math.round(activeSec * setMet * 3.5 * bodyKg / 200 / 60);
     if (setMet > 5) {
       extraKcalRef.current += setKcal - Math.round(activeSec * kcalPerSec);
@@ -587,6 +591,8 @@ export function WorkoutPage() {
       reps: repsDone,
       weightKg: curItem.weightKg,
       speedKmh: curItem.speedKmh || 0,
+      gradePct: curItem.gradePct || 0,
+      resistance: curItem.resistance || 0,
       atMs: Date.now(),
       actualSec: plannedSec > 0 && activeSec > plannedSec + 2 ? plannedSec : activeSec,
       plannedSec,
@@ -950,7 +956,7 @@ export function WorkoutPage() {
         </div>
 
         {/* Подходы / Повторы / Вес */}
-        <div className={`grid ${timeMode && !speedMode ? 'grid-cols-2' : 'grid-cols-3'} gap-2 mt-[18px]`}>
+        <div className={`grid ${timeMode && loadMode && speedMode ? 'grid-cols-4' : (timeMode && !speedMode ? 'grid-cols-2' : 'grid-cols-3')} gap-2 mt-[18px]`}>
           <label className="fg-wk-field">
             <input
               type="number" min={1} max={20}
@@ -980,6 +986,28 @@ export function WorkoutPage() {
               className="fg-wk-input text-center fg-tnum text-[18px]"
             />
             <span>Скорость, км/ч</span>
+          </label>
+          )}
+          {gradeMode && (
+          <label className="fg-wk-field">
+            <input
+              type="number" step="0.5" min={0} max={20}
+              value={curItem.gradePct || 0}
+              onChange={e => patchItem({ gradePct: Math.max(0, Math.min(20, parseFloat(e.target.value) || 0)) })}
+              className="fg-wk-input text-center fg-tnum text-[18px]"
+            />
+            <span>Наклон, %</span>
+          </label>
+          )}
+          {resistMode && (
+          <label className="fg-wk-field">
+            <input
+              type="number" min={0} max={10}
+              value={curItem.resistance || 0}
+              onChange={e => patchItem({ resistance: Math.max(0, Math.min(10, parseInt(e.target.value, 10) || 0)) })}
+              className="fg-wk-input text-center fg-tnum text-[18px]"
+            />
+            <span>Уровень</span>
           </label>
           )}
           {!cardio && (

@@ -111,6 +111,10 @@ export interface SessionItem {
   weightKg: number;
   /** Скорость кардио, км/ч (0/undefined = не задана). */
   speedKmh?: number;
+  /** Наклон дорожки, % (бег/ходьба): добавляет расход по ACSM. */
+  gradePct?: number;
+  /** Сопротивление тренажёра 1–10 (вело, гребной, эллипс, степпер). */
+  resistance?: number;
   reps: number;
   sets: number;          // реально выполнено подходов
   targetSets: number;    // план по программе (0 = не задано)
@@ -151,6 +155,10 @@ export interface Session {
     kcal?: number;
     /** Скорость кардио, км/ч (0/undefined = не задана). */
     speedKmh?: number;
+    /** Наклон дорожки, % (0/undefined = ровно). */
+    gradePct?: number;
+    /** Сопротивление тренажёра 1–10 (0/undefined = не задано). */
+    resistance?: number;
   }>;
 }
 

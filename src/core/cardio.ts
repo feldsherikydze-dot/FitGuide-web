@@ -133,27 +133,63 @@ export function hasSpeed(name?: string | null): boolean {
 }
 
 /**
- * MET (метаболический эквивалент) для кардио. Скорость, если задана,
- * подставляет формулу ACSM/Compendium; без скорости — типичный темп вида.
- * Зеркало Cardio.metOf: бег 10 км/ч ≈ 10.5 MET, ходьба 5.6 ≈ 4.3,
- * велосипед 20 км/ч ≈ 8. Заметно точнее прежних «5.0 на всё».
+ * MET (метаболический эквивалент) для кардио. Скорость и наклон, если заданы,
+ * подставляют формулу ACSM; сопротивление тренажёра двигает MET по шкале
+ * «легко—жёстко». Зеркало Cardio.metOf в APK.
  */
-export function metOf(name?: string | null, speedKmh?: number | null): number {
+export function metOf(
+  name?: string | null, speedKmh?: number | null,
+  gradePct?: number | null, resistance?: number | null,
+): number {
   const kind = speedKind(name);
   const v = speedKmh && speedKmh > 0 ? speedKmh : 0;
-  if (kind === 'run') return v > 0 ? 1 + v * 0.95 : 9.8;
-  if (kind === 'walk') return v > 0 ? 1 + v * 0.5 : 4.3;
+  const grade = gradePct && gradePct > 0 ? gradePct : 0;
+  if (kind === 'run') {
+    let met = v > 0 ? 1 + v * 0.95 : 9.8;
+    if (grade > 0) {
+      met += (0.9 * (v > 0 ? v : 9.5) * 1000 / 60) * (grade / 100) / 3.5;
+    }
+    return Math.max(3, Math.min(23, met));
+  }
+  if (kind === 'walk') {
+    let met = v > 0 ? 1 + v * 0.5 : 4.3;
+    if (grade > 0) {
+      met += (1.8 * (v > 0 ? v : 5) * 1000 / 60) * (grade / 100) / 3.5;
+    }
+    return Math.max(2, Math.min(16, met));
+  }
   if (kind === 'bike') {
     const met = v > 0 ? 0.55 * v - 3 : 8;
-    return Math.max(3, Math.min(16, met));
+    return applyResistance(Math.max(3, Math.min(16, met)), resistance);
   }
   if (name) {
     const n = name.toLowerCase();
-    if (n.includes('греб')) return 7;
+    if (n.includes('греб')) return applyResistance(7, resistance);
     if (n.includes('скакал')) return 10.5;
-    if (n.includes('степ')) return 8;
+    if (n.includes('степ')) return applyResistance(8, resistance);
   }
-  return 5;
+  return applyResistance(5, resistance);
+}
+
+/** Уровень 1–10: 1 — легко (−40%), 10 — жёстко (+45%). Без уровня — как есть. */
+function applyResistance(met: number, resistance?: number | null): number {
+  if (!resistance || resistance <= 0) return met;
+  const k = 0.6 + 0.085 * Math.max(1, Math.min(10, resistance));
+  return Math.max(2, Math.min(20, met * k));
+}
+
+/** Наклон, %: у беговой дорожки и ходьбы он реально меняет расход. */
+export function hasGrade(name?: string | null): boolean {
+  const kind = speedKind(name);
+  return kind === 'run' || kind === 'walk';
+}
+
+/** Сопротивление 1–10: вело, гребной, эллипс, степпер. */
+export function hasResistance(name?: string | null): boolean {
+  if (!name) return false;
+  if (speedKind(name) === 'bike') return true;
+  const n = name.toLowerCase();
+  return n.includes('греб') || n.includes('эллип') || n.includes('степ');
 }
 
 /**
