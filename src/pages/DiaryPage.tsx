@@ -3,11 +3,16 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
-import { Calendar, Plus, Trash2, NotebookPen, Ruler, TrendingUp, X, Check, ChevronLeft, Download } from 'lucide-react';
+import { Calendar, Plus, Trash2, NotebookPen, Ruler, TrendingUp, X, Check, ChevronLeft, Download, Share2, FileText } from 'lucide-react';
 import { useCoachStore, useJournalStore, useBodyLogStore, useProfileStore } from '../core/store';
 import { useExercises } from '../hooks/useExercises';
 import { finishedSessions, tonnage, plural } from '../core/coach';
 import { newId } from '../core/ids';
+import { computeVolume, statusColor, weekEntries } from '../core/volume';
+import { buildCoachReport } from '../core/report';
+import {
+  dayCardPng, reportCardPng, journalCsv, downloadBlob, downloadText, dayFileStamp,
+} from '../core/shareCard';
 import type { JournalEntry, BodyLogEntry } from '../data/types';
 
 const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
@@ -145,9 +150,16 @@ function CalendarView() {
 
 function JournalView() {
   const { entries, addEntry, removeEntry } = useJournalStore();
+  const { exercises, muscleGroups } = useExercises();
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
+  const [shareFor, setShareFor] = useState<string | null>(null);
+
+  const groupNames = useMemo(
+    () => Object.fromEntries(muscleGroups.map(g => [g.id, g.name])),
+    [muscleGroups],
+  );
 
   const add = () => {
     if (!title.trim() && !text.trim()) return;
@@ -162,35 +174,23 @@ function JournalView() {
     setTitle(''); setText(''); setAdding(false);
   };
 
-  // CSV всего журнала: по строке на упражнение (или заметку), с тонной.
+  // CSV всего журнала — тот же формат, что в Android (строка на упражнение).
   const exportCsv = () => {
-    const esc = (v: string) => (/[;"\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
-    const rows: string[][] = [[
-      'Дата', 'Тренировка', 'Упражнение', 'Вес кг', 'Повторы', 'Подходы', 'Тоннаж кг', 'Заметка',
-    ]];
-    for (const e of entries) {
-      const d = new Date(e.date).toLocaleString('ru-RU');
-      if (e.items?.length) {
-        for (const it of e.items) {
-          rows.push([
-            d, e.title || '', it.exercise || '',
-            String(it.weightKg || 0), String(it.reps || 0), String(it.sets || 1),
-            String((it.weightKg || 0) * (it.reps || 0) * (it.sets || 1)),
-            e.text || '',
-          ]);
-        }
+    downloadText(journalCsv(entries), `fitguide-journal-${dayFileStamp(Date.now())}.csv`);
+  };
+
+  const shareDay = async (e: JournalEntry, png: boolean) => {
+    setShareFor(null);
+    try {
+      if (png) {
+        const blob = await dayCardPng(e, exercises, groupNames);
+        downloadBlob(blob, `fitguide-day-${dayFileStamp(e.date)}.png`);
       } else {
-        rows.push([d, e.title || '', '', '', '', '', '', e.text || '']);
+        downloadText(journalCsv([e]), `fitguide-day-${dayFileStamp(e.date)}.csv`);
       }
+    } catch {
+      // Картинка не собралась (canvas) — молча остаёмся, CSV всегда доступен.
     }
-    const csv = '\uFEFF' + rows.map(r => r.map(esc).join(';')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `fitguide-journal-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   return (
@@ -248,11 +248,34 @@ function JournalView() {
               </div>
               {e.title && <h3 className="font-semibold text-[var(--p-labels-text)] mt-0.5">{e.title}</h3>}
             </div>
-            <button onClick={() => { if (confirm('Удалить запись?')) removeEntry(e.id); }}
-              className="p-1.5 text-[var(--color-text-secondary)] hover:text-warning hover:bg-warning/20 rounded-lg flex-shrink-0">
-              <Trash2 className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-0.5 flex-shrink-0">
+              <button
+                onClick={() => setShareFor(shareFor === e.id ? null : e.id)}
+                aria-label="Поделиться днём"
+                className="p-1.5 text-[var(--color-text-secondary)] hover:bg-black/5 rounded-lg"
+              >
+                <Share2 className="w-4 h-4" />
+              </button>
+              <button onClick={() => { if (confirm('Удалить запись?')) removeEntry(e.id); }}
+                className="p-1.5 text-[var(--color-text-secondary)] hover:text-warning hover:bg-warning/20 rounded-lg">
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
           </div>
+          {shareFor === e.id && (
+            <div className="mt-2 flex gap-2">
+              <button onClick={() => shareDay(e, true)}
+                className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[13px]"
+                style={{ border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
+                <Share2 className="w-4 h-4" /> Картинка (PNG)
+              </button>
+              <button onClick={() => shareDay(e, false)}
+                className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[13px]"
+                style={{ border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
+                <FileText className="w-4 h-4" /> CSV для Excel
+              </button>
+            </div>
+          )}
           {e.text && <p className="text-sm text-[var(--color-text-secondary)] mt-2 whitespace-pre-wrap">{e.text}</p>}
           {e.durationSec ? (
             <div className="text-xs text-[var(--color-text-secondary)] mt-2">
@@ -391,27 +414,32 @@ function Stat({ label, value }: { label: string; value: string }) {
 function WeeklyVolumeCard() {
   const { entries } = useJournalStore();
   const { exercises, muscleGroups } = useExercises();
+  const [reportOpen, setReportOpen] = useState(false);
 
-  const rows = useMemo(() => {
-    const cutoff = Date.now() - 7 * 24 * 3600 * 1000;
-    const setsByGroup = new Map<string, number>();
-    for (const e of entries) {
-      if (e.date < cutoff) continue;
-      for (const it of e.items || []) {
-        const name = (it.exercise || '').trim().toLowerCase();
-        const ex = exercises.find(x => x.name.trim().toLowerCase() === name);
-        if (!ex) continue;
-        setsByGroup.set(ex.muscleGroup,
-          (setsByGroup.get(ex.muscleGroup) || 0) + Math.max(1, it.sets || 1));
+  const groupNames = useMemo(
+    () => Object.fromEntries(muscleGroups.map(g => [g.id, g.name])),
+    [muscleGroups],
+  );
+
+  const rows = useMemo(
+    () => computeVolume(weekEntries(entries, 7), exercises, groupNames),
+    [entries, exercises, groupNames],
+  );
+
+  const shareReport = async (png: boolean) => {
+    setReportOpen(false);
+    try {
+      if (png) {
+        const data = buildCoachReport(entries, exercises, groupNames);
+        downloadBlob(await reportCardPng(data), `fitguide-report-${dayFileStamp(Date.now())}.png`);
+      } else {
+        const week = weekEntries(entries, 7);
+        downloadText(journalCsv(week), `fitguide-week-${dayFileStamp(Date.now())}.csv`);
       }
+    } catch {
+      // см. shareDay
     }
-    return [...setsByGroup.entries()]
-      .map(([gid, sets]) => ({
-        name: muscleGroups.find(g => g.id === gid)?.name || gid,
-        sets,
-      }))
-      .sort((a, b) => b.sets - a.sets);
-  }, [entries, exercises, muscleGroups]);
+  };
 
   return (
     <div className="bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)] p-4">
@@ -424,26 +452,60 @@ function WeeklyVolumeCard() {
         </div>
       ) : (
         <div className="mt-2 space-y-1.5">
-          {rows.map(r => (
-            <div key={r.name}>
-              <div className="flex items-center justify-between text-[12px]" style={{ color: 'var(--color-text-main)' }}>
-                <span>{r.name}</span>
-                <span>{r.sets} {plural(r.sets, 'подход', 'подхода', 'подходов')}</span>
+          {rows.map(r => {
+            const scale = r.max || Math.max(20, r.sets);
+            const color = statusColor(r);
+            return (
+              <div key={r.key}>
+                <div className="flex items-center justify-between text-[12px]" style={{ color: 'var(--color-text-main)' }}>
+                  <span>{r.name}</span>
+                  <span style={{ color, fontWeight: 700 }}>
+                    {r.max ? `${r.sets} · ${r.min}–${r.max}` : r.sets}
+                  </span>
+                </div>
+                <div className="mt-0.5 h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--p-outline)' }}>
+                  <div style={{
+                    width: `${Math.min(100, (r.sets / scale) * 100)}%`,
+                    height: '100%',
+                    background: color,
+                  }} />
+                </div>
               </div>
-              <div className="mt-0.5 h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--p-outline)' }}>
-                <div style={{
-                  width: `${Math.min(100, (r.sets / 20) * 100)}%`,
-                  height: '100%',
-                  background: 'var(--p-circle)',
-                }} />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
-      <div className="mt-2 text-[11px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
-        Ориентир: 10–20 подходов в неделю на группу. Больше — уже много, меньше — есть куда расти.
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
+        <span><span style={{ color: '#D89A1F' }}>●</span> мало</span>
+        <span><span style={{ color: '#2FA84F' }}>●</span> в норме</span>
+        <span><span style={{ color: '#DF4A45' }}>●</span> много</span>
       </div>
+      <div className="mt-1.5 text-[11px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
+        Рабочие подходы в неделю на группу. Ориентиры — для роста; смотри на прогресс и восстановление.
+      </div>
+      <div className="mt-2 flex gap-2">
+        <button
+          onClick={() => setReportOpen(v => !v)}
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[13px] font-bold"
+          style={{ border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}
+        >
+          <FileText className="w-4 h-4" /> Отчёт для тренера
+        </button>
+      </div>
+      {reportOpen && (
+        <div className="mt-2 flex gap-2">
+          <button onClick={() => shareReport(true)}
+            className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[13px]"
+            style={{ border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
+            <Share2 className="w-4 h-4" /> Картинка (PNG)
+          </button>
+          <button onClick={() => shareReport(false)}
+            className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[13px]"
+            style={{ border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
+            <Download className="w-4 h-4" /> CSV недели
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -24,6 +24,7 @@ import { shortExerciseName } from '../core/exercises';
 import { GOALS, GOALS_ALL, GOAL_LABELS, GOAL_DESCRIPTIONS, normalizeGoal, recommendDays } from '../core/goals';
 import { currentWeek, phaseForWeek, plural, removeDayCycle, renameDayCycle, swapDayCycle } from '../core/coach';
 import { focusLabel } from '../core/focus';
+import { downloadProgramFile } from '../core/programFile';
 import type { Program, Phase, Day, Slot } from '../data/types';
 import {
   Card, Dialog, DialogAction, Hint, PrimaryButton,
@@ -832,6 +833,13 @@ export function ProgramDetailPage() {
             style={{ border: `1px solid ${outline}`, color: labelsText }}
           >
             {editMode ? 'Готово' : 'Редактировать'}
+          </button>
+          <button
+            onClick={() => downloadProgramFile(program)}
+            className="w-full min-h-[44px] rounded-[22px] px-4 text-[13px] font-medium active:opacity-80"
+            style={{ color: labelsText }}
+          >
+            Поделиться программой
           </button>
         </div>
 

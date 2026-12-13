@@ -3,12 +3,14 @@
 // Как в Android: шапка, плюс в правом углу, карточки программ с метаданными
 // и крестиком удаления. Плюс открывает выбор: своя сборка, чемпионы, генератор.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader, asset, MaskIcon } from '../components/ui';
 import { useProgramsStore } from '../core/store';
+import { useExercises } from '../hooks/useExercises';
 import { GOAL_LABELS, normalizeGoal } from '../core/goals';
 import { plural } from '../core/coach';
+import { parseProgramFile } from '../core/programFile';
 import { Toast } from './progress/common';
 
 const LEVEL_LABELS: Record<string, string> = {
@@ -19,9 +21,11 @@ const LEVEL_LABELS: Record<string, string> = {
 
 export function MyProgramsPage() {
   const navigate = useNavigate();
-  const { programs, remove } = useProgramsStore();
+  const { programs, remove, add } = useProgramsStore();
+  const { exercises } = useExercises();
   const [chooser, setChooser] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
   const deleteProgram = (id: string) => {
     remove(id);
@@ -29,10 +33,27 @@ export function MyProgramsPage() {
     window.setTimeout(() => setToast(null), 2000);
   };
 
-  const items = [
+  const importFile = async (file: File) => {
+    try {
+      const raw = await file.text();
+      const { program, skipped } = parseProgramFile(raw, exercises, programs);
+      let count = 0;
+      for (const ph of program.phases) {
+        for (const d of ph.days) count += d.slots.length;
+      }
+      add(program);
+      setToast(`«${program.name}» добавлена: упражнений ${count}, пропущено ${skipped}`);
+    } catch {
+      setToast('Не удалось прочитать файл программы');
+    }
+    window.setTimeout(() => setToast(null), 4000);
+  };
+
+  const items: { label: string; to?: string; action?: () => void }[] = [
     { label: 'Своя сборка (создать лично)', to: '/programs/custom' },
     { label: 'Программы чемпионов', to: '/programs/legends' },
     { label: 'Сгенерировать программу', to: '/programs/new' },
+    { label: 'Импортировать файл', action: () => fileRef.current?.click() },
   ];
 
   return (
@@ -102,7 +123,11 @@ export function MyProgramsPage() {
               Что добавить?
             </div>
             {items.map(it => (
-              <button key={it.to} onClick={() => { setChooser(false); navigate(it.to); }}
+              <button key={it.label} onClick={() => {
+                setChooser(false);
+                if (it.action) it.action();
+                else if (it.to) navigate(it.to);
+              }}
                 className="block w-full text-left px-5 py-3.5 text-[15px] active:bg-white/10"
                 style={{ color: 'var(--p-on-labels)' }}>
                 {it.label}
@@ -111,6 +136,18 @@ export function MyProgramsPage() {
           </div>
         </div>
       )}
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".fitguide,application/json"
+        className="hidden"
+        onChange={e => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f) importFile(f);
+        }}
+      />
 
       <Toast text={toast} />
     </div>
