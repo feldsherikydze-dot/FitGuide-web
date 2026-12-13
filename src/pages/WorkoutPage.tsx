@@ -362,9 +362,10 @@ export function WorkoutPage() {
     playSignal('setTimeUp');
     if (staticTime) {
       // Статика: повторов нет — сразу оценка подхода, без окна «минуты».
+      // Отсчёт не сбрасываем: иначе факт подхода писал время выбора оценки,
+      // а не время под нагрузкой (как WorkoutActivity.confirmSet в APK).
       setPendingReps(0);
       setAwaitingFeel(true);
-      setStartRef.current = Date.now();
       return;
     }
     // Кардио: факт — это минуты подхода, а не повторы.
@@ -587,7 +588,7 @@ export function WorkoutPage() {
       weightKg: curItem.weightKg,
       speedKmh: curItem.speedKmh || 0,
       atMs: Date.now(),
-      actualSec: plannedSec > 0 && activeSec > plannedSec + 600 ? plannedSec : activeSec,
+      actualSec: plannedSec > 0 && activeSec > plannedSec + 2 ? plannedSec : activeSec,
       plannedSec,
       kcal: plannedSec > 0 ? setKcal : undefined,
     }];
@@ -1070,7 +1071,7 @@ export function WorkoutPage() {
         {started && (
           <div className="text-center mt-2 text-[13px]" style={{ color: 'var(--p-labels-text)' }}>
             {cardio
-              ? `Подходов: ${completedSets} · Повторов: ${session.items.reduce((n, it) => n + it.sets * it.reps, 0)} · Всего: ${kcalWorkout} ккал`
+              ? `Подходов: ${completedSets} · Минут: ${session.items.reduce((n, it) => n + it.sets * it.reps, 0)} · Всего: ${kcalWorkout} ккал`
               : `Подход: ${kcalSet} ккал · Упражнение: ${kcalExercise} ккал · Тренировка: ${kcalWorkout} ккал`}
           </div>
         )}
