@@ -6,6 +6,7 @@
 import type { Exercise, JournalEntry } from '../data/types';
 import { computeVolume, statusColor, type VolumeRow } from './volume';
 import { planLine } from './journalPlan';
+import { entrySets, entryTonnage } from './journalStats';
 import type { CoachReportData } from './report';
 
 const W = 1080;
@@ -103,12 +104,11 @@ function minutes(sec?: number): string {
 }
 
 function setsOf(e: JournalEntry): number {
-  return (e.items || []).reduce((sum, it) => sum + Math.max(1, it.sets || 1), 0);
+  return entrySets(e);
 }
 
 function tonnageOf(e: JournalEntry): number {
-  return (e.items || []).reduce(
-    (sum, it) => sum + (it.weightKg || 0) * (it.reps || 0) * Math.max(1, it.sets || 1), 0);
+  return entryTonnage(e);
 }
 
 function fmtNum(v: number): string {

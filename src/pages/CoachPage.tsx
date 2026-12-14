@@ -344,7 +344,7 @@ export function CoachPage() {
   }, [remOn, remTime]);
 
   const header = (
-    <div className="flex items-center px-2 pb-1 w-full safe-top-1">
+    <div className="sticky top-0 z-30 flex items-center px-2 pb-1 w-full safe-top-1 bg-[var(--color-bg)]">
       <button onClick={() => navigate('/')} className="w-12 h-12 flex items-center justify-center rounded-full active:bg-black/5"
         aria-label="Назад">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--p-labels-text)" strokeWidth="2.5"

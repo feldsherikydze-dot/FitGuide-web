@@ -22,8 +22,7 @@ import { slotColor } from '../core/palette';
 const TOOLS: ToolDef[] = [
   { key: 'workout', title: 'Карманный тренер', subtitle: 'Подсказки, прогрессия и старт тренировки', icon: asset('icons/ic_tool_coach.svg'), to: '/coach' },
   { key: 'music', title: 'Музыка', subtitle: 'Плеер: своя музыка, радио, онлайн', icon: asset('icons/ic_tool_music.svg'), to: '/music' },
-  { key: 'myprogress', title: 'Мой прогресс', subtitle: 'Тренировки, рекорды и тело', icon: asset('icons/ic_tool_progress.svg'), to: '/progress' },
-  { key: 'diary', title: 'Дневник', subtitle: 'Календарь тренировок, записи и замеры тела', icon: asset('icons/ic_tool_diary.svg'), to: '/diary' },
+  { key: 'diary', title: 'Дневник', subtitle: 'Календарь, записи, тело и рекорды', icon: asset('icons/ic_tool_diary.svg'), to: '/diary' },
   { key: 'programs', title: 'Программы', subtitle: 'Лучшие программы, генератор и своя сборка', icon: asset('icons/ic_tool_program.svg'), to: '/programs' },
   { key: 'search', title: 'Поиск', subtitle: 'Поиск по всей базе упражнений', icon: asset('icons/ic_search.svg'), to: '/search' },
   { key: 'nutrition', title: 'Питание', subtitle: 'Калории, БЖУ и спортпит', icon: asset('icons/ic_tool_kbju.svg'), to: '/nutrition' },
@@ -347,7 +346,7 @@ export function HubPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg)' }}>
+    <div className="h-[100dvh] overflow-hidden flex flex-col" style={{ background: 'var(--color-bg)' }}>
       {/* Хедер — лимовый градиент (C), как на Android */}
       <header className="relative z-20">
         <div className="fg-topbar safe-top px-5 pt-2.5 pb-2.5 flex items-center gap-2"
@@ -373,13 +372,14 @@ export function HubPage() {
 
       {/* Карточка: часы, погода, неделя — чёрный фон (B), розовая обводка (A) */}
       <div className="mx-4 mt-2 mb-1 fg-banner px-3.5 py-2.5 select-none cursor-pointer"
-        onClick={openWeather}
+        onClick={() => navigate('/diary?tab=calendar')}
         style={{ background: labels, border: `1px solid ${outline}`, borderRadius: '16px', color: 'var(--p-on-labels)' }}>
         <div className="flex items-start justify-between gap-3">
           <div className="text-[36px] font-bold leading-none" style={{ color: 'var(--p-on-labels)' }}>
             {timeStr}
           </div>
           <div className="text-[26px] font-bold leading-none text-right flex-shrink-0"
+            onClick={e => { e.stopPropagation(); openWeather(); }}
             style={{ color: 'var(--p-on-labels)' }}>
             {weather.loading || weather.temp === null
               ? '·'
@@ -390,7 +390,9 @@ export function HubPage() {
           <div className="text-[13px]" style={{ color: 'var(--p-on-labels-soft)' }}>
             {dateStr}
           </div>
-          <div className="text-[12px] text-right flex-shrink-0" style={{ color: 'var(--p-on-labels-soft)' }}>
+          <div className="text-[12px] text-right flex-shrink-0"
+            onClick={e => { e.stopPropagation(); openWeather(); }}
+            style={{ color: 'var(--p-on-labels-soft)' }}>
             {weather.loading ? 'Погода загружается…' : weather.city || ''}
           </div>
         </div>
@@ -478,7 +480,7 @@ export function HubPage() {
 
       {/* Сетка ярлыков — 2 колонки, карточки чёрные (B) с розовой обводкой (A) */}
       <div
-        className={`flex-1 fg-scroll fg-no-select px-2 pt-1 ${playerEnabled ? 'pb-28' : 'pb-4'}`}
+        className={`flex-1 min-h-0 fg-scroll fg-no-scrollbar fg-no-select px-2 pt-1 ${playerEnabled ? 'pb-28' : 'pb-4'}`}
         onContextMenu={e => e.preventDefault()}
       >
         <div ref={gridRef} className="grid grid-cols-2 gap-0">

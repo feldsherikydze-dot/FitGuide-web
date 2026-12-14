@@ -125,7 +125,7 @@ export function PageHeader({ title, subtitle, right, onBack }: {
 }) {
   const navigate = useNavigate();
   return (
-    <div className="flex items-center px-2 pb-1 w-full safe-top-1">
+    <div className="sticky top-0 z-30 flex items-center px-2 pb-1 w-full safe-top-1 bg-[var(--color-bg)]">
       <button
         onClick={() => (onBack ? onBack() : navigate('/'))}
         className="w-12 h-12 flex items-center justify-center rounded-full active:bg-black/5 flex-shrink-0"

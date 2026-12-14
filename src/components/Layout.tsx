@@ -5,11 +5,18 @@
 // этом продолжает играть при переходе между экранами — <audio> один на всё
 // приложение (core/player.ts).
 
-import { Outlet } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { usePaletteVars } from './ui';
 
 export function Layout() {
   usePaletteVars();
+  const { pathname } = useLocation();
+
+  // Как в Android: новый экран открывается с начала, а не с позиции прошлого.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   return (
     <div className="min-h-screen flex flex-col">

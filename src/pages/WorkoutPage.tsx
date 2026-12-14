@@ -9,8 +9,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { ChevronLeft, Play } from 'lucide-react';
-import { useCoachStore, useProgramsStore, useOneRmStore, useProfileStore } from '../core/store';
+import { useCoachStore, useProgramsStore, useOneRmStore, useProfileStore, useJournalStore } from '../core/store';
 import { createSession, applyFeelProgression, loadFeel, setDelta, readinessScore, dayKey, estimateOneRepMax, planReps, replaceSlotIn, suggestWeight } from '../core/coach';
+import { sessionToEntry } from '../core/journalSync';
 import { playSignal } from '../core/signal';
 import { cardioDefaults, cardioMinutes, hasSpeed, hasGrade, hasResistance, isCardioExercise, metOf, staticWorkSec, workLabel } from '../core/cardio';
 import { VIDEO_SOURCES, videoSearchUrl } from '../core/videoLinks';
@@ -342,7 +343,7 @@ export function WorkoutPage() {
   const staticSec = !cardio
     ? (staticWorkSec(exercise?.reps || '') || staticWorkSec(curSlot?.reps || ''))
     : 0;
-  const workTotal = Math.max(0, curSlot?.workSec || (cardio ? cardioMinutes(program?.goal) * 60 : staticSec));
+  const workTotal = Math.max(0, curItem?.workSec || curSlot?.workSec || (cardio ? cardioMinutes(program?.goal) * 60 : staticSec));
   const timeMode = workTotal > 0;
   const staticTime = timeMode && !cardio;
   // Скорость спрашиваем только у бега/ходьбы/велосипеда: она реально
@@ -557,6 +558,22 @@ export function WorkoutPage() {
     });
   }, [coach, idx]);
 
+  /**
+   * Минуты кардио — это план, а не заметка: правим слот программы, чтобы
+   * следующая тренировка открывалась с той же дозой. Только для сохранённой
+   * программы: «своя тренировка» живёт один раз.
+   */
+  const rememberCardioMinutes = useCallback((m: number) => {
+    if (!storedProgram || adHoc) return;
+    const slot = day?.slots[idx];
+    if (!slot) return;
+    slot.workSec = m * 60;
+    slot.reps = `${m} мин`;
+    slot.sets = 1;
+    savePrograms(programs.map(p => (p.id === storedProgram.id ? storedProgram : p)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storedProgram?.id, adHoc, day, idx, programs, savePrograms]);
+
   const startRest = (seconds: number, kind: 'set' | 'ex') => {
     setRestKind(kind);
     setRestTotal(seconds);
@@ -692,6 +709,18 @@ export function WorkoutPage() {
       setFacts: session.setFacts,
       durationSec,
     });
+
+    // Как saveJournal в APK: тренировка сразу попадает в дневник, а не только
+    // в историю тренера. «Записи» и календарь дневника читают журнал.
+    try {
+      const journal = useJournalStore.getState();
+      const entry = sessionToEntry(session, durationSec, adHoc ? undefined : program?.name);
+      if (entry && !journal.entries.some(e => e.sessionId === session.id)) {
+        journal.addEntry(entry);
+      }
+    } catch {
+      /* журнал не критичен для финиша */
+    }
 
     // Автопрогрессия — один раз за тренировку, как progressByFeel в Android:
     // решение по нагрузочному сигналу (отказ первого/большинства подходов),
@@ -969,9 +998,20 @@ export function WorkoutPage() {
           {!staticTime && (
           <label className="fg-wk-field">
             <input
-              type="number" min={0}
-              value={legacyCardio ? Math.max(1, Math.round(workTotal / 60)) : curItem.reps}
-              onChange={e => patchItem({ reps: Math.max(0, parseInt(e.target.value, 10) || 0) })}
+              type="number" min={cardio ? 1 : 0}
+              value={cardio ? Math.max(1, Math.round(workTotal / 60)) : curItem.reps}
+              onChange={e => {
+                const v = Math.max(0, parseInt(e.target.value, 10) || 0);
+                if (!cardio) {
+                  patchItem({ reps: v });
+                  return;
+                }
+                // Кардио: «Минуты» — это доза подхода. Меняем и таймер, и слот
+                // программы, иначе следующая тренировка снова была бы на 20.
+                const m = Math.max(1, Math.min(120, v || 1));
+                patchItem({ reps: m, workSec: m * 60 });
+                rememberCardioMinutes(m);
+              }}
               className="fg-wk-input text-center fg-tnum text-[18px]"
             />
             <span>{timeMode ? 'Минуты' : 'Повторы'}</span>

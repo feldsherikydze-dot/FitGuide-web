@@ -630,6 +630,9 @@ export function createSession(
       reps: planReps(s.reps) || 8,
       sets: 0,
       targetSets,
+      // Плановая доза кардио едет вместе с элементом сессии: правка «Минут»
+      // в окне тренировки иначе не дожила бы до таймера/перезапуска.
+      workSec: s.workSec && s.workSec > 0 ? s.workSec : undefined,
     };
   });
   return {

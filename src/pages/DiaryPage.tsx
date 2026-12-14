@@ -1,81 +1,317 @@
 // FitGuide Web — дневник и замеры тела (порт DiaryFragment + JournalFragment + BodyLogStore)
 
-import { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useMemo, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { clsx } from 'clsx';
-import { Calendar, Plus, Trash2, NotebookPen, Ruler, TrendingUp, X, Check, ChevronLeft, Download, Share2, FileText } from 'lucide-react';
-import { useCoachStore, useJournalStore, useBodyLogStore, useProfileStore } from '../core/store';
+import { NotebookPen, ChevronLeft, Download, Share2, FileText } from 'lucide-react';
+import { useCoachStore, useJournalStore, useProgramsStore } from '../core/store';
 import { useExercises } from '../hooks/useExercises';
-import { finishedSessions, tonnage, plural } from '../core/coach';
-import { newId } from '../core/ids';
+import { plural } from '../core/coach';
+import { getString, setString } from '../core/storage';
 import { computeVolume, statusColor, weekEntries } from '../core/volume';
+import { buildReport, fmtDur } from '../core/workAnalysis';
 import { planLine } from '../core/journalPlan';
+import { workLabel } from '../core/cardio';
+import { missingWorkoutEntries } from '../core/journalSync';
+import { entrySets, entryTonnage, entryToSession } from '../core/journalStats';
 import { buildCoachReport } from '../core/report';
+import { buildExerciseIndex, type ExerciseIndex } from '../core/exerciseIndex';
+import { normalizeExerciseKey } from '../core/exercises';
+import { readableOn, slotColor } from '../core/palette';
 import {
   dayCardPng, reportCardPng, journalCsv, downloadBlob, downloadText, dayFileStamp,
 } from '../core/shareCard';
-import type { JournalEntry, BodyLogEntry } from '../data/types';
+import { AnalysisTab } from './progress/AnalysisTab';
+import { BodyTab } from './progress/BodyTab';
+import { OneRmTab } from './progress/OneRmTab';
+import { RecordsTab } from './progress/RecordsTab';
+import { PlanDayDialog } from './progress/PlanDayDialog';
+import { BodyMap } from '../components/BodyMap';
+import { Chevron, Dialog, DialogAction, formatDate } from './progress/common';
+import { loadPlans, planDateKey, type CalendarPlan } from '../core/calendarPlan';
+import { baseOccurrences, scheduleFor, type PlannedDay, type WorkoutRef } from '../core/programSchedule';
+import { askPlanPermission, checkPlanReminders } from '../core/planNotifications';
+import type { Exercise, JournalEntry } from '../data/types';
 
 const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
 export function DiaryPage() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<'calendar' | 'journal' | 'body'>('calendar');
+  const [params] = useSearchParams();
+  // «Дневник» = бывший «Мой прогресс» + календарь. С главного приходим
+  // сразу на календарь (/diary?tab=calendar). Анализ теперь живёт внутри
+  // «Календаря» свёрнутым блоком, отдельной вкладки больше нет.
+  type Tab = 'calendar' | 'records' | 'one_rm' | 'body';
+  const wanted = params.get('tab');
+  const initial: Tab = wanted === 'records' || wanted === 'one_rm' || wanted === 'body'
+    ? wanted : 'calendar';
+  const [tab, setTab] = useState<Tab>(initial);
+  const { sessions } = useCoachStore();
+  const { entries } = useJournalStore();
+
+  // Догоняем журнал: тренировки, завершённые до появления записи (или
+  // импортированные в историю тренера), попадают в дневник один раз.
+  useEffect(() => {
+    const adds = missingWorkoutEntries(
+      useJournalStore.getState().entries,
+      useCoachStore.getState().sessions,
+      id => useProgramsStore.getState().programs.find(p => p.id === id)?.name,
+    );
+    for (const e of adds) useJournalStore.getState().addEntry(e);
+  }, [entries.length, sessions.length]);
+
+  // Напоминания о планах: раз в полминуты, пока вкладка открыта.
+  useEffect(() => {
+    void askPlanPermission();
+    checkPlanReminders();
+    const t = window.setInterval(() => checkPlanReminders(), 30_000);
+    return () => window.clearInterval(t);
+  }, []);
 
   return (
-    <div className="max-w-3xl mx-auto space-y-4 w-full max-w-full">
-      <div className="flex items-center gap-1 safe-top-1">
-        <button onClick={() => navigate(-1)} className="w-12 h-12 -ml-2 flex items-center justify-center rounded-full active:bg-black/5 flex-shrink-0"
-          aria-label="Назад">
-          <ChevronLeft size={26} style={{ color: 'var(--p-labels-text)' }} />
-        </button>
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-[var(--p-labels-text)]">Дневник</h1>
-          <p className="text-[var(--color-text-secondary)] text-sm">Календарь тренировок, записи и замеры тела</p>
+    <div className="h-[100dvh] overflow-hidden flex flex-col w-full">
+      <div className="flex-none max-w-3xl mx-auto w-full space-y-4">
+        <div className="flex items-center gap-1 safe-top-1">
+          <button onClick={() => navigate(-1)} className="w-12 h-12 -ml-2 flex items-center justify-center rounded-full active:bg-black/5 flex-shrink-0"
+            aria-label="Назад">
+            <ChevronLeft size={26} style={{ color: 'var(--p-labels-text)' }} />
+          </button>
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold text-[var(--p-labels-text)]">Дневник</h1>
+            <p className="text-[var(--color-text-secondary)] text-sm">Календарь, записи, тело, рекорды и анализ</p>
+          </div>
+        </div>
+
+        <div className="bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)] p-1 flex">
+          {([
+            { id: 'calendar', label: 'Календарь' },
+            { id: 'records', label: 'Рекорды' },
+            { id: 'one_rm', label: '1ПМ' },
+            { id: 'body', label: 'Тело' },
+          ] as const).map(t => (
+            <button key={t.id} onClick={() => setTab(t.id)}
+              className={clsx('flex-1 py-2 px-1 rounded-lg text-[13px] font-medium transition-colors',
+                tab === t.id ? 'bg-[var(--p-circle)] text-[var(--p-on-circle)]' : 'text-[var(--color-text-secondary)] hover:bg-black/5')}>
+              {t.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)] p-1 flex">
-        {([
-          { id: 'calendar', label: 'Календарь', icon: Calendar },
-          { id: 'journal', label: 'Записи', icon: NotebookPen },
-          { id: 'body', label: 'Тело', icon: Ruler },
-        ] as const).map(t => (
-          <button key={t.id} onClick={() => setTab(t.id)}
-            className={clsx('flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-1.5',
-              tab === t.id ? 'bg-[var(--p-circle)] text-[var(--p-on-circle)]' : 'text-[var(--color-text-secondary)] hover:bg-black/5')}>
-            <t.icon className="w-4 h-4" /> {t.label}
-          </button>
-        ))}
+      <div className="flex-1 min-h-0 fg-scroll fg-no-scrollbar">
+        <div className="max-w-3xl mx-auto w-full pt-4 pb-4">
+          {tab === 'calendar' && (
+            <div className="space-y-3">
+              <CalendarView />
+              <JournalView />
+            </div>
+          )}
+          {tab === 'records' && <RecordsTab />}
+          {tab === 'one_rm' && <OneRmTab />}
+          {tab === 'body' && <BodyTab />}
+        </div>
       </div>
-
-      {tab === 'calendar' && <CalendarView />}
-      {tab === 'journal' && <JournalView />}
-      {tab === 'body' && <BodyView />}
     </div>
   );
 }
 
 // ---------------------------------------------------------------- календарь
 
+interface MapResolver {
+  index: ExerciseIndex;
+  iconById: Map<string, string>;
+  byName: Map<string, Exercise>;
+}
+
+interface EntryMap {
+  primary: string[];
+  secondary: string[];
+  levels: Record<string, number>;
+  muscles: string;
+}
+
+/**
+ * Карта тела как в окне итога тренировки и в Android-журнале: основная
+ * группа ярко, вторичные бледнее; под картой — объёмы по группам.
+ */
+function buildEntryMap(e: JournalEntry, res: MapResolver): EntryMap | null {
+  const { index, iconById, byName } = res;
+  const exTonnage = new Map<string, number>();
+  const withFacts = new Set<string>();
+  for (const f of e.setFacts || []) {
+    if (!f?.exercise) continue;
+    const key = normalizeExerciseKey(f.exercise);
+    exTonnage.set(key, (exTonnage.get(key) || 0) + (f.weightKg || 0) * Math.max(0, f.reps || 0));
+    withFacts.add(key);
+  }
+
+  const primaryIcons = new Set<string>();
+  const secondaryIcons = new Set<string>();
+  const groupVolume = new Map<string, number>();
+  const iconVolume = new Map<string, number>();
+
+  for (const it of e.items || []) {
+    if (!it?.exercise) continue;
+    const key = normalizeExerciseKey(it.exercise);
+    const ex = byName.get(key);
+    if (!ex) continue;
+    const t = withFacts.has(key)
+      ? (exTonnage.get(key) || 0)
+      : (it.weightKg || 0) * (it.reps || 0) * (it.sets || 0);
+
+    const primaryGid = ex.muscleGroup;
+    const icon = iconById.get(primaryGid);
+    const groupName = index.groupNameById.get(primaryGid) || '';
+    if (icon) {
+      primaryIcons.add(icon);
+      if (groupName) groupVolume.set(groupName, (groupVolume.get(groupName) || 0) + t);
+      iconVolume.set(icon, (iconVolume.get(icon) || 0) + t);
+    }
+
+    const seen = new Set<string>();
+    for (const muscle of [ex.target, ...(ex.secondaryMuscles || [])]) {
+      const low = (muscle || '').trim().toLowerCase();
+      if (!low) continue;
+      const gids: string[] = [];
+      const byGroupName = index.groupIdByLowerName.get(low);
+      if (byGroupName) gids.push(byGroupName);
+      for (const gid of index.groupIdsByLowerSubgroup.get(low) || []) gids.push(gid);
+      for (const gid of gids) {
+        if (!gid || gid === primaryGid || seen.has(gid)) continue;
+        seen.add(gid);
+        const secIcon = iconById.get(gid);
+        if (secIcon && !primaryIcons.has(secIcon)) secondaryIcons.add(secIcon);
+      }
+    }
+  }
+  for (const icon of [...secondaryIcons]) {
+    if (primaryIcons.has(icon)) secondaryIcons.delete(icon);
+  }
+  if (primaryIcons.size === 0 && secondaryIcons.size === 0) return null;
+
+  const groups = [...groupVolume.entries()].sort((a, b) => b[1] - a[1]);
+  const muscles = groups
+    .map(([name, v]) => {
+      if (v < 0.5) return name;
+      const vol = v >= 1000 ? `${(v / 1000).toFixed(1)} т` : `${Math.round(v)} кг`;
+      return `${name} ${vol}`;
+    })
+    .join(' · ');
+
+  const max = Math.max(0, ...iconVolume.values());
+  const levels: Record<string, number> = {};
+  if (max > 0.5) {
+    for (const [icon, v] of iconVolume) {
+      if (v < 0.5) continue;
+      const ratio = v / max;
+      levels[icon] = ratio >= 0.6 ? 3 : ratio >= 0.3 ? 2 : 1;
+    }
+  }
+
+  return {
+    primary: [...primaryIcons],
+    secondary: [...secondaryIcons],
+    levels,
+    muscles,
+  };
+}
+
+function minSec(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = Math.max(0, Math.round(sec % 60));
+  return s < 10 ? `${m}:0${s}` : `${m}:${s}`;
+}
+
+
 function CalendarView() {
-  const { sessions: allSessions } = useCoachStore();
-  const sessions = finishedSessions(allSessions);
+  const { entries } = useJournalStore();
+  // Тренировки в дневнике — записи журнала, как CalendarFragment в APK:
+  // ручные заметки без упражнений день не отмечают.
+  const workouts = useMemo(() => entries.filter(e => (e.items || []).length > 0), [entries]);
   const now = new Date();
   const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  // Тап по дню открывает планы/добавление тренировки; tick перерисовывает
+  // отметки планов после изменений в диалоге.
+  const [openDay, setOpenDay] = useState<string | null>(null);
+  const [planTick, setPlanTick] = useState(0);
+
+  // Активная программа тренера: её дни план раскладывает по датам сам.
+  const activeProgramId = useCoachStore(s => s.activeProgramId);
+  const activeSince = useCoachStore(s => s.activeSince);
+  const programSince = useCoachStore(s => s.programSince);
+  const programs = useProgramsStore(s => s.programs);
+  const sessions = useCoachStore(s => s.sessions);
+  const program = useMemo(
+    () => programs.find(p => p.id === activeProgramId) ?? null,
+    [programs, activeProgramId],
+  );
+  const programStart = activeProgramId
+    ? (programSince?.[activeProgramId] ?? activeSince ?? 0)
+    : 0;
+
+  // Выполненные дни программы из журнала: сессия знает программа/день,
+  // у импортированных записей остаётся заголовок «Программа · День».
+  const programWorkouts = useMemo(() => {
+    if (!program) return [];
+    const bySession = new Map(sessions.map(s => [s.id, s]));
+    const out: WorkoutRef[] = [];
+    for (const e of entries) {
+      if (!e.items || e.items.length === 0) continue;
+      const s = e.sessionId ? bySession.get(e.sessionId) : undefined;
+      let dayTitle = '';
+      if (s && s.programId === program.id) {
+        dayTitle = s.dayTitle || '';
+      } else if (e.title && e.title.startsWith(`${program.name} · `)) {
+        dayTitle = e.title.slice(program.name.length + 3);
+      }
+      if (dayTitle) out.push({ date: planDateKey(e.date), dayTitle });
+    }
+    return out;
+  }, [entries, sessions, program]);
+
+  const plannedByDate = useMemo(() => {
+    const map = new Map<string, PlannedDay[]>();
+    if (!program) return map;
+    for (const p of scheduleFor(program, programStart, programWorkouts)) {
+      if (!map.has(p.date)) map.set(p.date, []);
+      map.get(p.date)!.push(p);
+    }
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [program, programStart, programWorkouts, planTick]);
+
+  // Границы курса: тренировка вне дней плана, но внутри курса — «сверх плана».
+  const courseRange = useMemo(() => {
+    if (!program) return null;
+    const base = baseOccurrences(program, programStart);
+    if (base.length === 0) return null;
+    const dates = base.map(o => o.date).sort();
+    return { min: dates[0], max: dates[dates.length - 1] };
+  }, [program, programStart]);
+
+  const plansByDate = useMemo(() => {
+    const map = new Map<string, CalendarPlan[]>();
+    const all = loadPlans();
+    for (const p of all) {
+      if (!map.has(p.date)) map.set(p.date, []);
+      map.get(p.date)!.push(p);
+    }
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planTick]);
 
   // Карта «дата → тренировки»
   const byDay = useMemo(() => {
-    const map = new Map<string, typeof sessions>();
-    for (const s of sessions) {
-      const d = new Date(s.ts);
+    const map = new Map<string, typeof workouts>();
+    for (const w of workouts) {
+      const d = new Date(w.date);
       const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
       if (!map.has(key)) map.set(key, []);
-      map.get(key)!.push(s);
+      map.get(key)!.push(w);
     }
     return map;
-  }, [sessions]);
+  }, [workouts]);
 
   const first = new Date(cursor.y, cursor.m, 1);
   const daysInMonth = new Date(cursor.y, cursor.m + 1, 0).getDate();
@@ -86,24 +322,24 @@ function CalendarView() {
   for (let d = 1; d <= daysInMonth; d++) cells.push(d);
   while (cells.length % 7 !== 0) cells.push(null);
 
-  const monthSessions = sessions.filter(s => {
-    const d = new Date(s.ts);
+  const monthEntries = workouts.filter(e => {
+    const d = new Date(e.date);
     return d.getFullYear() === cursor.y && d.getMonth() === cursor.m;
   });
-  const monthTonnage = monthSessions.reduce((sum, s) => sum + tonnage(s), 0);
-  const monthVolume = monthSessions.reduce((sum, s) =>
-    sum + s.items.reduce((v, i) => v + i.weightKg * i.reps * i.sets, 0), 0);
+  const monthTonnage = monthEntries.reduce((sum, e) => sum + entryTonnage(e), 0);
+  const monthVolume = monthEntries.reduce((sum, e) =>
+    sum + (e.items || []).reduce((v, i) => v + i.weightKg * i.reps * Math.max(1, i.sets || 1), 0), 0);
 
   return (
     <div className="bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)] p-4">
       <div className="flex items-center justify-between mb-4">
         <button onClick={() => setCursor(c => (c.m === 0 ? { y: c.y - 1, m: 11 } : { y: c.y, m: c.m - 1 }))}
-          className="p-2 rounded-lg hover:bg-black/5">
+          className="p-2 rounded-lg hover:bg-black/5 text-[var(--p-labels-text)]">
           ←
         </button>
         <h2 className="font-semibold text-[var(--p-labels-text)]">{MONTHS[cursor.m]} {cursor.y}</h2>
         <button onClick={() => setCursor(c => (c.m === 11 ? { y: c.y + 1, m: 0 } : { y: c.y, m: c.m + 1 }))}
-          className="p-2 rounded-lg hover:bg-black/5">
+          className="p-2 rounded-lg hover:bg-black/5 text-[var(--p-labels-text)]">
           →
         </button>
       </div>
@@ -118,31 +354,77 @@ function CalendarView() {
         {cells.map((d, i) => {
           if (d === null) return <div key={i} />;
           const key = `${cursor.y}-${cursor.m}-${d}`;
+          const dateKey = `${cursor.y}-${String(cursor.m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
           const list = byDay.get(key) || [];
+          const planned = plannedByDate.get(dateKey) || [];
+          const plans = plansByDate.get(dateKey) || [];
+          const hasPlan = planned.length > 0 || plans.length > 0;
+          const hasDonePlan = planned.some(p => p.done);
+          const hasOpenPlan = planned.some(p => !p.done);
+          const overPlan = list.length > 0 && !hasPlan && !!courseRange
+            && dateKey >= courseRange.min && dateKey <= courseRange.max;
           const isToday = d === now.getDate() && cursor.m === now.getMonth() && cursor.y === now.getFullYear();
           return (
-            <div key={i}
+            <button key={i} type="button"
+              onClick={() => setOpenDay(dateKey)}
               className={clsx(
-                'aspect-square rounded-lg flex flex-col items-center justify-center text-sm relative',
+                'aspect-square rounded-lg flex flex-col items-center justify-center text-sm relative active:opacity-80',
                 list.length
                   ? 'bg-[var(--p-circle)]/20 text-[var(--p-outline)] font-semibold'
-                  : 'text-[var(--color-text-secondary)]',
+                  : hasPlan
+                    ? 'bg-[var(--p-circle)]/10 text-[var(--p-labels-text)]'
+                    : 'text-[var(--color-text-secondary)]',
                 isToday && 'ring-2 ring-[var(--p-outline)]'
               )}>
               {d}
-              {list.length > 0 && (
-                <span className="text-[9px] leading-none mt-0.5">{list.length} тр.</span>
+              {(list.length > 0 || hasPlan) && (
+                <span className="text-[9px] leading-none mt-0.5">
+                  {overPlan ? `${list.length} · сверх` : (
+                    <>
+                      {list.length > 0 ? `${list.length} тр.` : ''}
+                      {list.length > 0 && hasPlan ? ' · ' : ''}
+                      {hasDonePlan ? '✓' : ''}
+                      {hasDonePlan && hasOpenPlan ? ' ' : ''}
+                      {hasOpenPlan ? 'план' : ''}
+                    </>
+                  )}
+                </span>
               )}
-            </div>
+            </button>
           );
         })}
       </div>
 
       <div className="grid grid-cols-3 gap-3 mt-4 pt-4 border-t border-[var(--p-outline)]">
-        <Stat label="Тренировок" value={String(monthSessions.length)} />
+        <Stat label="Тренировок" value={String(monthEntries.length)} />
         <Stat label="Тоннаж" value={`${Math.round(monthTonnage / 1000)} т`} />
         <Stat label="Объём" value={`${Math.round(monthVolume / 1000)} т`} />
       </div>
+
+      {/* Экспорт журнала — внизу карточки календаря, а не отдельной кнопкой
+          между блоками. */}
+      <div className="mt-2 flex justify-center">
+        <button
+          onClick={() => downloadText(journalCsv(entries), `fitguide-journal-${dayFileStamp(Date.now())}.csv`)}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] active:bg-black/5"
+          style={{ color: 'var(--p-labels-text)' }}
+        >
+          <Download className="w-4 h-4" /> Экспорт CSV
+        </button>
+      </div>
+
+      {openDay && (
+        <PlanDayDialog
+          date={openDay}
+          dayEntries={workouts.filter(e => planDateKey(e.date) === openDay)}
+          planned={plannedByDate.get(openDay) ?? []}
+          program={program}
+          programStart={programStart}
+          workouts={programWorkouts}
+          onClose={() => setOpenDay(null)}
+          onChanged={() => setPlanTick(t => t + 1)}
+        />
+      )}
     </div>
   );
 }
@@ -150,35 +432,57 @@ function CalendarView() {
 // ---------------------------------------------------------------- записи
 
 function JournalView() {
-  const { entries, addEntry, removeEntry } = useJournalStore();
+  const { entries, removeEntry } = useJournalStore();
+  const { removeSession } = useCoachStore();
   const { exercises, muscleGroups } = useExercises();
-  const [adding, setAdding] = useState(false);
-  const [title, setTitle] = useState('');
-  const [text, setText] = useState('');
   const [shareFor, setShareFor] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [pendingDelete, setPendingDelete] = useState<JournalEntry | null>(null);
+  // Один период на объём и выводы анализа: вторые чипы 7/30/90 не нужны.
+  const [volumeDays, setVolumeDays] = useState(() => {
+    const n = Number(getString('diary_volume_days', '7'));
+    return n === 30 || n === 90 ? n : 7;
+  });
+  const pickVolumeDays = (d: number) => {
+    setVolumeDays(d);
+    setString('diary_volume_days', String(d));
+  };
 
   const groupNames = useMemo(
     () => Object.fromEntries(muscleGroups.map(g => [g.id, g.name])),
     [muscleGroups],
   );
 
-  const add = () => {
-    if (!title.trim() && !text.trim()) return;
-    const e: JournalEntry = {
-      id: newId(),
-      date: Date.now(),
-      title: title.trim(),
-      text: text.trim(),
-      items: [],
-    };
-    addEntry(e);
-    setTitle(''); setText(''); setAdding(false);
+  // Справочник грузится асинхронно; карта перерисуется, когда он придёт.
+  const mapResolver = useMemo<MapResolver>(() => {
+    const iconById = new Map<string, string>();
+    for (const g of muscleGroups) {
+      if (g?.id && g.icon) iconById.set(g.id, g.icon);
+    }
+    const byName = new Map<string, Exercise>();
+    for (const e of exercises) byName.set(normalizeExerciseKey(e.name), e);
+    return { index: buildExerciseIndex(muscleGroups, exercises), iconById, byName };
+  }, [exercises, muscleGroups]);
+
+  const toggle = (id: string) => {
+    setExpanded(prev => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  };
+
+  // Цвет удаления: акцент (C), читаемый на заливке карточки (B).
+  const deleteColor = readableOn(slotColor('circleIcons'), slotColor('labelsButtons'), 3);
+
+  const remove = (e: JournalEntry) => {
+    removeEntry(e.id);
+    if (e.sessionId) removeSession(e.sessionId);
+    setPendingDelete(null);
   };
 
   // CSV всего журнала — тот же формат, что в Android (строка на упражнение).
-  const exportCsv = () => {
-    downloadText(journalCsv(entries), `fitguide-journal-${dayFileStamp(Date.now())}.csv`);
-  };
+  // Кнопка живёт внизу карточки календаря (CalendarView).
 
   const shareDay = async (e: JournalEntry, png: boolean) => {
     setShareFor(null);
@@ -196,226 +500,237 @@ function JournalView() {
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
-        <button
-          onClick={exportCsv}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] active:bg-black/5"
-          style={{ color: 'var(--p-labels-text)', border: '1px solid var(--p-outline)' }}
-        >
-          <Download className="w-4 h-4" /> Экспорт CSV
-        </button>
-      </div>
+      <WeeklyVolumeCard days={volumeDays} onPickDays={pickVolumeDays} />
 
-      <WeeklyVolumeCard />
+      <UnderLoadCard days={volumeDays} />
 
-      <div className="bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)] p-4">
-        {adding ? (
-          <div className="space-y-3">
-            <input
-              type="text" placeholder="Заголовок" value={title}
-              onChange={e => setTitle(e.target.value)}
-              className="w-full px-3 py-2 border border-[var(--p-outline)] rounded-lg bg-[var(--p-labels)] text-[var(--p-labels-text)]"
-            />
-            <textarea
-              placeholder="Что записать?" value={text} rows={4}
-              onChange={e => setText(e.target.value)}
-              className="w-full px-3 py-2 border border-[var(--p-outline)] rounded-lg bg-[var(--p-labels)] text-[var(--p-labels-text)] resize-y"
-            />
-            <div className="flex gap-2 justify-end">
-              <button onClick={() => setAdding(false)} className="px-3 py-1.5 rounded-lg text-[var(--color-text-secondary)] hover:bg-black/5">
-                Отмена
-              </button>
-              <button onClick={add} className="px-3 py-1.5 bg-[var(--p-circle)] text-[var(--p-on-circle)] rounded-lg hover:bg-black/5">Сохранить</button>
-            </div>
-          </div>
-        ) : (
-          <button onClick={() => setAdding(true)} className="w-full flex items-center justify-center gap-2 py-2 text-[var(--p-labels-text)] hover:bg-black/5 rounded-lg">
-            <Plus className="w-4 h-4" /> Новая запись
-          </button>
-        )}
-      </div>
+      <AnalysisBlock days={volumeDays} />
 
       {entries.length === 0 ? (
         <div className="text-center py-10 text-[var(--color-text-secondary)] bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)]">
           <NotebookPen className="w-10 h-10 mx-auto mb-2 opacity-50" />
           Записей пока нет
         </div>
-      ) : entries.map(e => (
-        <div key={e.id} className="bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)] p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-xs text-[var(--color-text-secondary)]">
-                {new Date(e.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}
-              </div>
-              {e.title && <h3 className="font-semibold text-[var(--p-labels-text)] mt-0.5">{e.title}</h3>}
-            </div>
-            <div className="flex items-center gap-0.5 flex-shrink-0">
-              <button
-                onClick={() => setShareFor(shareFor === e.id ? null : e.id)}
-                aria-label="Поделиться днём"
-                className="p-1.5 text-[var(--color-text-secondary)] hover:bg-black/5 rounded-lg"
+      ) : (
+        <div className="space-y-2">
+          {entries.map(e => {
+            const open = expanded.has(e.id);
+            // Карту считаем только для раскрытых карточек: справочник большой.
+            const map = open ? buildEntryMap(e, mapResolver) : null;
+            const totalSets = entrySets(e);
+            const tonnage = entryTonnage(e);
+            return (
+              <div
+                key={e.id}
+                className="rounded-[16px] p-4"
+                style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)' }}
               >
-                <Share2 className="w-4 h-4" />
-              </button>
-              <button onClick={() => { if (confirm('Удалить запись?')) removeEntry(e.id); }}
-                className="p-1.5 text-[var(--color-text-secondary)] hover:text-warning hover:bg-warning/20 rounded-lg">
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-          {shareFor === e.id && (
-            <div className="mt-2 flex gap-2">
-              <button onClick={() => shareDay(e, true)}
-                className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[13px]"
-                style={{ border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
-                <Share2 className="w-4 h-4" /> Картинка (PNG)
-              </button>
-              <button onClick={() => shareDay(e, false)}
-                className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[13px]"
-                style={{ border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
-                <FileText className="w-4 h-4" /> CSV для Excel
-              </button>
-            </div>
-          )}
-          {e.text && <p className="text-sm text-[var(--color-text-secondary)] mt-2 whitespace-pre-wrap">{e.text}</p>}
-          {e.durationSec ? (
-            <div className="text-xs text-[var(--color-text-secondary)] mt-2">
-              Длительность: {Math.floor(e.durationSec / 60)} мин
-            </div>
-          ) : null}
-          {e.items.length > 0 && (
-            <div className="mt-2 space-y-1">
-              {e.items.map((it, i) => (
-                <div key={i} className="text-sm text-[var(--color-text-secondary)]">
-                  {it.exercise}: {planLine(e, it) ?? `Подходов: ${Math.max(1, it.sets || 1)}`}
+                <button
+                  type="button"
+                  onClick={() => toggle(e.id)}
+                  className="w-full flex items-start gap-2 text-left active:opacity-90"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[15px] font-bold" style={{ color: 'var(--p-on-labels)' }}>
+                      {formatDate(e.date, true)}
+                    </div>
+                    <div className="mt-0.5 text-[13px]" style={{ color: 'var(--p-on-labels-soft)' }}>
+                      {e.title || 'Тренировка'}
+                    </div>
+                  </div>
+                  <Chevron open={open} color="var(--p-on-labels-soft)" />
+                </button>
+
+                <div className="mt-2 text-[13px]" style={{ color: 'var(--p-on-labels-soft)' }}>
+                  {e.items.length} упр., {totalSets} подх., объём {Math.round(tonnage)} кг
+                  {e.durationSec ? `, ${minSec(e.durationSec)}` : ''}
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-}
 
-// ---------------------------------------------------------------- замеры тела
+                {open && (
+                  <div>
+                    {/* Сначала карта тела: сразу видно, что прокачали и сколько. */}
+                    {map && (
+                      <div className="mt-2">
+                        <div
+                          className="text-[11px] font-bold"
+                          style={{ color: 'var(--p-on-labels-soft)', letterSpacing: '0.12em' }}
+                        >
+                          ПРОКАЧАЛИ
+                        </div>
+                        <BodyMap
+                          primary={map.primary}
+                          secondary={map.secondary}
+                          levels={map.levels}
+                          height={120}
+                        />
+                        <div
+                          className="mt-0.5 text-[13px] font-bold text-center"
+                          style={{ color: 'var(--p-on-labels)' }}
+                        >
+                          {map.muscles}
+                        </div>
+                        <div
+                          className="mt-0.5 text-[11px] text-center"
+                          style={{ color: 'var(--p-on-labels-soft)' }}
+                        >
+                          жёлтый — меньше объёма · зелёный — средне · красный — больше всего
+                        </div>
+                      </div>
+                    )}
 
-function BodyView() {
-  const { logs, addLog, removeLog } = useBodyLogStore();
-  const { profile } = useProfileStore();
-  const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({
-    weightKg: profile?.weightKg || 0,
-    bodyFatPct: profile?.bodyFatPercent || 0,
-    waistCm: 0, chestCm: 0, armCm: 0, thighCm: 0, calfCm: 0,
-  });
+                    <div className="mt-3">
+                      {(e.items || []).map((it, i) => {
+                        const facts = (e.setFacts || []).filter(f => f.exercise === it.exercise);
+                        const staticItem = (it.reps || 0) <= 0;
+                        const isCardioFact = (f: typeof facts[number]) =>
+                          !staticItem && (f.plannedSec || 0) > 0;
+                        const cardioDetail = facts
+                          .filter(isCardioFact)
+                          .map(f => {
+                            const parts = [`${f.reps} мин`];
+                            if ((f.speedKmh || 0) > 0) parts.push(`${(f.speedKmh as number).toFixed(1)} км/ч`);
+                            if ((f.gradePct || 0) > 0) parts.push(`${Math.round(f.gradePct as number)}%`);
+                            if ((f.resistance || 0) > 0) parts.push(`ур. ${f.resistance}`);
+                            if ((f.kcal || 0) > 0) parts.push(`${Math.round(f.kcal as number)} ккал`);
+                            return parts.join(' · ');
+                          })
+                          .join(' · ');
+                        const holdDetail = facts
+                          .filter(f => staticItem && (f.plannedSec || 0) > 0)
+                          .map(f => workLabel(f.actualSec || f.plannedSec || 0))
+                          .filter(Boolean)
+                          .join(' · ');
+                        const detail = facts
+                          .filter(f => !staticItem && !isCardioFact(f) && (f.reps || 0) > 0)
+                          .map(f => {
+                            const feel = f.feel === 1 ? 'до отказа' : f.feel === 2 ? 'предотказ' : f.feel === 3 ? 'легко' : '';
+                            return feel ? `${f.reps} (${feel})` : String(f.reps);
+                          })
+                          .join(' · ');
+                        return (
+                          <div key={`${it.exercise}-${i}`}>
+                            {i > 0 && (
+                              <div className="my-2" style={{ height: 1, background: 'var(--color-outline)' }} />
+                            )}
+                            <div className="text-[14px] font-bold" style={{ color: 'var(--p-on-labels)' }}>
+                              {it.exercise}
+                            </div>
+                            <div className="mt-0.5 text-[13px]" style={{ color: 'var(--p-on-labels-soft)' }}>
+                              {planLine(e, it) ?? `Подходов: ${Math.max(1, it.sets || 1)}`}
+                            </div>
+                            {cardioDetail && (
+                              <div className="mt-0.5 text-[13px]" style={{ color: 'var(--p-on-labels-soft)' }}>
+                                Кардио: {cardioDetail}
+                              </div>
+                            )}
+                            {holdDetail && (
+                              <div className="mt-0.5 text-[13px]" style={{ color: 'var(--p-on-labels-soft)' }}>
+                                Время: {holdDetail}
+                              </div>
+                            )}
+                            {detail && (
+                              <div className="mt-0.5 text-[13px]" style={{ color: 'var(--p-on-labels-soft)' }}>
+                                Повторы: {detail}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
 
-  const add = () => {
-    if (!form.weightKg) return;
-    const e: BodyLogEntry = { id: newId(), date: Date.now(), ...form };
-    addLog(e);
-    setAdding(false);
-  };
+                    {e.text && (
+                      <p className="mt-2 text-[13px] whitespace-pre-wrap" style={{ color: 'var(--p-on-labels-soft)' }}>
+                        {e.text}
+                      </p>
+                    )}
 
-  const sorted = [...logs].sort((a, b) => b.date - a.date);
-  const first = sorted[sorted.length - 1];
-  const last = sorted[0];
-  const delta = first && last ? last.weightKg - first.weightKg : 0;
+                    <div className="mt-2 flex gap-2">
+                      <button
+                        onClick={() => setShareFor(shareFor === e.id ? null : e.id)}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[13px]"
+                        style={{ border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}
+                      >
+                        <Share2 className="w-4 h-4" /> Поделиться днём
+                      </button>
+                    </div>
+                    {shareFor === e.id && (
+                      <div className="mt-2 flex gap-2">
+                        <button onClick={() => shareDay(e, true)}
+                          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[13px]"
+                          style={{ border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
+                          <Share2 className="w-4 h-4" /> Картинка (PNG)
+                        </button>
+                        <button onClick={() => shareDay(e, false)}
+                          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[13px]"
+                          style={{ border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
+                          <FileText className="w-4 h-4" /> CSV для Excel
+                        </button>
+                      </div>
+                    )}
 
-  return (
-    <div className="space-y-3">
-      <div className="bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)] p-4">
-        {adding ? (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Вес, кг" value={form.weightKg} onChange={v => setForm(f => ({ ...f, weightKg: v }))} step="0.1" />
-              <Field label="% жира" value={form.bodyFatPct} onChange={v => setForm(f => ({ ...f, bodyFatPct: v }))} step="0.1" />
-              <Field label="Талия, см" value={form.waistCm} onChange={v => setForm(f => ({ ...f, waistCm: v }))} step="0.5" />
-              <Field label="Грудь, см" value={form.chestCm} onChange={v => setForm(f => ({ ...f, chestCm: v }))} step="0.5" />
-              <Field label="Бицепс, см" value={form.armCm} onChange={v => setForm(f => ({ ...f, armCm: v }))} step="0.5" />
-              <Field label="Бедро, см" value={form.thighCm} onChange={v => setForm(f => ({ ...f, thighCm: v }))} step="0.5" />
-            </div>
-            <div className="flex gap-2 justify-end">
-              <button onClick={() => setAdding(false)} className="px-3 py-1.5 rounded-lg text-[var(--color-text-secondary)] hover:bg-black/5">Отмена</button>
-              <button onClick={add} className="px-3 py-1.5 bg-[var(--p-circle)] text-[var(--p-on-circle)] rounded-lg hover:bg-black/5">Сохранить</button>
-            </div>
-          </div>
-        ) : (
-          <button onClick={() => setAdding(true)} className="w-full flex items-center justify-center gap-2 py-2 text-[var(--p-labels-text)] hover:bg-black/5 rounded-lg">
-            <Plus className="w-4 h-4" /> Записать замеры
-          </button>
-        )}
-      </div>
-
-      {sorted.length > 1 && (
-        <div className="grid grid-cols-3 gap-3">
-          <Stat label="Сейчас" value={`${last.weightKg} кг`} />
-          <Stat label="Динамика" value={`${delta > 0 ? '+' : ''}${delta.toFixed(1)} кг`} />
-          <Stat label="Замеров" value={String(sorted.length)} />
+                    <button
+                      type="button"
+                      onClick={() => setPendingDelete(e)}
+                      className="mt-3.5 w-full py-2 text-[13px] font-bold active:opacity-80"
+                      style={{ color: deleteColor }}
+                    >
+                      Удалить тренировку
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
-      {sorted.length === 0 ? (
-        <div className="text-center py-10 text-[var(--color-text-secondary)] bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)]">
-          <Ruler className="w-10 h-10 mx-auto mb-2 opacity-50" />
-          Замеров пока нет
-        </div>
-      ) : sorted.map(e => (
-        <div key={e.id} className="bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)] p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="text-xs text-[var(--color-text-secondary)]">
-                {new Date(e.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}
-              </div>
-              <div className="font-semibold text-[var(--p-labels-text)] mt-0.5">
-                {e.weightKg} кг{e.bodyFatPct ? ` · ${e.bodyFatPct}% жира` : ''}
-              </div>
-              <div className="text-xs text-[var(--color-text-secondary)] mt-1">
-                {[e.waistCm && `талия ${e.waistCm}`, e.chestCm && `грудь ${e.chestCm}`,
-                  e.armCm && `бицепс ${e.armCm}`, e.thighCm && `бедро ${e.thighCm}`]
-                  .filter(Boolean).join(' · ')}
-              </div>
-            </div>
-            <button onClick={() => { if (confirm('Удалить замер?')) removeLog(e.id); }}
-              className="p-1.5 text-[var(--color-text-secondary)] hover:text-warning hover:bg-warning/20 rounded-lg">
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Field({ label, value, onChange, step }: { label: string; value: number; onChange: (v: number) => void; step: string }) {
-  return (
-    <div>
-      <label className="block text-xs text-[var(--color-text-secondary)] mb-1">{label}</label>
-      <input
-        type="number" step={step} value={value || ''}
-        onChange={e => onChange(parseFloat(e.target.value) || 0)}
-        className="w-full px-3 py-2 border border-[var(--p-outline)] rounded-lg bg-[var(--p-labels)] text-[var(--p-labels-text)] text-center"
-      />
+      {pendingDelete && (
+        <Dialog
+          title="Удалить тренировку?"
+          onClose={() => setPendingDelete(null)}
+          actions={
+            <>
+              <DialogAction onClick={() => setPendingDelete(null)}>Отмена</DialogAction>
+              <DialogAction strong onClick={() => remove(pendingDelete)}>Удалить</DialogAction>
+            </>
+          }
+        >
+          <p className="text-[14px]" style={{ color: 'var(--color-text-secondary)' }}>
+            Удалить запись «{pendingDelete.title || 'Тренировка'}»? Восстановить её будет нельзя.
+          </p>
+        </Dialog>
+      )}
     </div>
   );
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
+  // Как addStat в CalendarFragment: число сверху, подпись снизу, без рамки.
   return (
-    <div className="p-3 bg-[var(--p-labels)] border border-[var(--p-outline)] rounded-lg text-center">
-      <p className="text-xs text-[var(--color-text-secondary)]">{label}</p>
-      <p className="font-bold text-[var(--p-labels-text)]">{value}</p>
+    <div className="text-center">
+      <p className="font-bold text-[18px] text-[var(--p-labels-text)]">{value}</p>
+      <p className="text-[11px] text-[var(--color-text-secondary)]">{label}</p>
     </div>
   );
 }
 
 // ---------------------------------------------------------------- объём
 
-/** Недельный объём по мышечным группам из журнала (подходы за 7 дней). */
-function WeeklyVolumeCard() {
+/** Недельный объём по мышечным группам из журнала (подходы за диапазон дней). */
+function WeeklyVolumeCard({ days, onPickDays }: {
+  days: number;
+  onPickDays: (d: number) => void;
+}) {
   const { entries } = useJournalStore();
   const { exercises, muscleGroups } = useExercises();
   const [reportOpen, setReportOpen] = useState(false);
+  // Как в APK: блок «Объём по мышцам» сворачивается, выбор запоминаем.
+  const [open, setOpen] = useState(() => getString('diary_volume_open', '1') !== '0');
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    setString('diary_volume_open', next ? '1' : '0');
+  };
 
   const groupNames = useMemo(
     () => Object.fromEntries(muscleGroups.map(g => [g.id, g.name])),
@@ -423,8 +738,8 @@ function WeeklyVolumeCard() {
   );
 
   const rows = useMemo(
-    () => computeVolume(weekEntries(entries, 7), exercises, groupNames),
-    [entries, exercises, groupNames],
+    () => computeVolume(weekEntries(entries, days), exercises, groupNames, days),
+    [entries, exercises, groupNames, days],
   );
 
   const shareReport = async (png: boolean) => {
@@ -444,12 +759,31 @@ function WeeklyVolumeCard() {
 
   return (
     <div className="bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)] p-4">
-      <div className="text-[14px] font-semibold" style={{ color: 'var(--color-text-main)' }}>
-        Объём по мышцам за 7 дней
-      </div>
+      <button onClick={toggle} className="w-full flex items-center justify-between text-left">
+        <span className="text-[14px] font-semibold" style={{ color: 'var(--color-text-main)' }}>
+          Объём по мышцам за {days} дней
+        </span>
+        <span className="text-[16px] leading-none" style={{ color: 'var(--color-text-secondary)' }}>
+          {open ? '▾' : '▸'}
+        </span>
+      </button>
+      {open && (
+        <div className="mt-1 flex gap-1.5">
+          {[7, 30, 90].map(d => (
+            <button key={d} onClick={() => onPickDays(d)}
+              className={clsx('px-3 py-1 rounded-full text-[12px] border transition-colors',
+                days === d
+                  ? 'bg-[var(--p-circle)] text-[var(--p-on-circle)] border-transparent'
+                  : 'border-[var(--p-outline)] text-[var(--color-text-secondary)]')}>
+              {d} дней
+            </button>
+          ))}
+        </div>
+      )}
+      {open && (<>
       {rows.length === 0 ? (
         <div className="mt-1 text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
-          Пока нет тренировок за последние 7 дней.
+          Пока нет тренировок за последние {days} дней.
         </div>
       ) : (
         <div className="mt-2 space-y-1.5">
@@ -505,6 +839,118 @@ function WeeklyVolumeCard() {
             style={{ border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
             <Download className="w-4 h-4" /> CSV недели
           </button>
+        </div>
+      )}
+      </>)}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- под нагрузкой
+
+/**
+ * «Под нагрузкой» — отдельная карточка, как объём: главное число, доля
+ * от времени тренировок, средний подход и отработка плана. Данные только
+ * по подходам с таймером: ручная запись «60 минут» не даёт времени работы.
+ */
+function UnderLoadCard({ days }: { days: number }) {
+  const { entries } = useJournalStore();
+  const [open, setOpen] = useState(() => getString('diary_under_load_open', '1') !== '0');
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    setString('diary_under_load_open', next ? '1' : '0');
+  };
+
+  const data = useMemo(() => {
+    const from = Date.now() - days * 24 * 3600 * 1000;
+    // Журнал — единый источник: после импорта из APK сессий может не быть.
+    const sessions = (entries || [])
+      .filter(e => (e.items || []).length > 0)
+      .map(entryToSession);
+    const report = buildReport(sessions, from, Date.now());
+    const timedWorkouts = sessions.filter(
+      s => s.ts >= from && (s.setFacts || []).some(f => (f.actualSec || 0) > 0),
+    ).length;
+    return { report, timedWorkouts };
+  }, [entries, days]);
+
+  const { report, timedWorkouts } = data;
+  const hasTime = timedWorkouts > 0 && (report.timedSets || 0) > 0;
+  const avgSec = hasTime ? Math.round(report.workedSec / report.timedSets) : 0;
+
+  return (
+    <div className="bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)] p-4">
+      <button onClick={toggle} className="w-full flex items-center justify-between text-left">
+        <span className="text-[14px] font-semibold" style={{ color: 'var(--color-text-main)' }}>
+          Под нагрузкой · {days} дней
+        </span>
+        <span className="text-[16px] leading-none" style={{ color: 'var(--color-text-secondary)' }}>
+          {open ? '▾' : '▸'}
+        </span>
+      </button>
+      {open && (
+        hasTime ? (
+          <>
+            <div className="mt-1 text-[26px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+              {fmtDur(report.workedSec)}
+            </div>
+            <div className="text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
+              {report.totalDurationSec > 0
+                ? `${Math.round(report.workSharePct)} % времени тренировок`
+                : `за ${days} дней`}
+            </div>
+            <div className="mt-1 space-y-0.5 text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
+              <div>Средний подход — {avgSec} с</div>
+              {report.planTimedSets >= 1 && report.planPct > 0 && (
+                <div>Отработка плана по времени — {Math.round(report.planPct)} %</div>
+              )}
+              <div>С таймером — {timedWorkouts} из {report.workouts} тренировок</div>
+            </div>
+            <div className="mt-1.5 text-[11px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
+              Время под нагрузкой — сумма работы в подходах без отдыха. Доля — от общего времени тренировок.
+            </div>
+          </>
+        ) : (
+          <div className="mt-1 text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
+            Пока нет данных по времени подходов.
+          </div>
+        )
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- анализ
+
+/**
+ * «Анализ» — бывшая отдельная вкладка, теперь свёрнутый блок в журнале.
+ * Внутри только выводы: сводка под нагрузкой, план vs факт, динамика,
+ * советы и отклонения. Упражнения с цифрами уже есть в записях, поэтому
+ * список упражнений и объём по мышцам здесь не дублируются.
+ */
+function AnalysisBlock({ days }: { days: number }) {
+  const [open, setOpen] = useState(() => getString('diary_analysis_open', '0') === '1');
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    setString('diary_analysis_open', next ? '1' : '0');
+  };
+  return (
+    <div>
+      <button onClick={toggle}
+        className="w-full flex items-center justify-between px-4 py-3 rounded-xl border"
+        style={{ background: 'var(--p-labels)', borderColor: 'var(--p-outline)' }}>
+        <span className="text-[14px] font-semibold" style={{ color: 'var(--color-text-main)' }}>
+          Рекомендации · {days} дней
+        </span>
+        <span className="text-[16px] leading-none" style={{ color: 'var(--color-text-secondary)' }}>
+          {open ? '▾' : '▸'}
+        </span>
+      </button>
+      {open && (
+        <div className="mt-2">
+          <AnalysisTab digest days={days} />
         </div>
       )}
     </div>

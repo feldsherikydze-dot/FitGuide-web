@@ -1,80 +1,20 @@
 // Вкладка «Рекорды» (порт RecordsFragment + activity_records.xml).
 
 import { useMemo, useRef, useState } from 'react';
-import { useCoachStore, usePrStore } from '../../core/store';
+import { useCoachStore, useJournalStore, usePrStore, useProgramsStore } from '../../core/store';
 import { finishedSessions } from '../../core/coach';
-import { epley1RM } from '../../core/generator';
-import type { PrEntry } from '../../data/types';
+import { missingWorkoutEntries } from '../../core/journalSync';
+import { buildRecords, estimateRm, RM_MAX_REPS } from '../../core/journalStats';
 import {
   Dialog, DialogAction, ExercisePicker, Field, Hint, PrimaryButton, Toast,
   formatFullDate, parseInt10, parseNum, trimNum,
 } from './common';
 
-interface RecordRow {
-  exercise: string;
-  totalTonnage: number;
-  totalSets: number;
-  best1rm: number;
-  maxWeight: number;
-  maxReps: number;
-  bestDate: number;
-  manual: boolean;
-}
-
-function buildRecords(
-  sessions: ReturnType<typeof useCoachStore.getState>['sessions'],
-  prs: PrEntry[],
-  bestManual: (name: string) => PrEntry | null,
-): RecordRow[] {
-  const byName = new Map<string, RecordRow>();
-  const ensure = (name: string) => {
-    let r = byName.get(name);
-    if (!r) {
-      r = {
-        exercise: name, totalTonnage: 0, totalSets: 0, best1rm: 0,
-        maxWeight: 0, maxReps: 0, bestDate: 0, manual: false,
-      };
-      byName.set(name, r);
-    }
-    return r;
-  };
-
-  for (const s of sessions) {
-    for (const it of s.items) {
-      const r = ensure(it.exercise);
-      r.totalTonnage += it.weightKg * it.reps * it.sets;
-      r.totalSets += it.sets;
-      const rm = epley1RM(it.weightKg, it.reps);
-      if (rm > r.best1rm) {
-        r.best1rm = rm;
-        r.maxWeight = it.weightKg;
-        r.maxReps = it.reps;
-        r.bestDate = s.ts;
-      }
-    }
-  }
-
-  for (const p of prs) {
-    const r = ensure(p.name);
-    r.totalTonnage += p.weight * p.reps;
-    r.totalSets += 1;
-    const rm = epley1RM(p.weight, p.reps);
-    if (rm > r.best1rm) {
-      r.best1rm = rm;
-      r.maxWeight = p.weight;
-      r.maxReps = p.reps;
-      r.bestDate = p.date;
-    }
-  }
-
-  for (const r of byName.values()) r.manual = !!bestManual(r.exercise);
-
-  return Array.from(byName.values()).sort((a, b) => b.best1rm - a.best1rm);
-}
-
 export function RecordsTab() {
+  const { entries } = useJournalStore();
   const { sessions: allSessions } = useCoachStore();
   const sessions = finishedSessions(allSessions);
+  const { programs } = useProgramsStore();
   const { prs, add, remove, best } = usePrStore();
   const [toast, setToast] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -84,7 +24,16 @@ export function RecordsTab() {
   const [confirmFor, setConfirmFor] = useState<string | null>(null);
   const longPress = useRef<{ timer: number; fired: boolean }>({ timer: 0, fired: false });
 
-  const records = useMemo(() => buildRecords(sessions, prs, best), [sessions, prs, best]);
+  // Журнал — источник истины, как в Android. Сессии догоняют только те
+  // тренировки, которые ещё не успели записаться в журнал (старые импорты).
+  const records = useMemo(() => {
+    const adds = missingWorkoutEntries(
+      entries, sessions,
+      id => programs.find(p => p.id === id)?.name,
+    );
+    const all = adds.length ? [...entries, ...adds] : entries;
+    return buildRecords(all, prs, best);
+  }, [entries, sessions, programs, prs, best]);
 
   const showToast = (text: string) => {
     setToast(text);
@@ -107,12 +56,14 @@ export function RecordsTab() {
       return;
     }
     const before = records.find(x => x.exercise === entryFor)?.best1rm || 0;
-    const after = epley1RM(w, r);
+    const after = estimateRm(w, r);
     add({ name: entryFor, weight: w, reps: r, date: Date.now() });
     setEntryFor(null);
-    showToast(after > before + 0.05
-      ? `Рекорд сохранён: ${entryFor} — ${trimNum(w)} кг × ${r}`
-      : 'Записал, но лучший результат по упражнению выше — в рекордах он и остался.');
+    showToast(r > RM_MAX_REPS
+      ? 'Записал. 1ПМ по более чем 10 повторам не оцениваем — в рекордах останется лучший подход.'
+      : after > before + 0.05
+        ? `Рекорд сохранён: ${entryFor} — ${trimNum(w)} кг × ${r}`
+        : 'Записал, но лучший результат по упражнению выше — в рекордах он и остался.');
   };
 
   const startLongPress = (name: string, manual: boolean) => {
@@ -160,10 +111,14 @@ export function RecordsTab() {
                 {r.exercise}
               </div>
               <div className="mt-1 text-[14px]" style={{ color: 'var(--p-labels-text)' }}>
-                Лучший подход: {r.maxWeight.toFixed(1)} кг × {r.maxReps}
+                {r.maxWeight > 0
+                  ? `Лучший подход: ${r.maxWeight.toFixed(1)} кг × ${r.maxReps}`
+                  : 'Лучший подход: —'}
               </div>
               <div className="text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
-                Оценочный 1ПМ: {r.best1rm.toFixed(1)} кг
+                {r.best1rm > 0
+                  ? `Оценочный 1ПМ: ${r.best1rm.toFixed(1)} кг`
+                  : 'Оценочный 1ПМ: — · считаем по 1–10 повторам'}
               </div>
               <div className="text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
                 {formatFullDate(r.bestDate)} · подходов за всё время: {r.totalSets} · объём: {Math.round(r.totalTonnage)} кг

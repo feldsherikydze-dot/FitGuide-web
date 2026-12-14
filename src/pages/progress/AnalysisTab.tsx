@@ -4,8 +4,10 @@
 // советы, отклонения и кнопка выгрузки отчёта. Арифметика — в core/workAnalysis.
 
 import { useMemo, useState } from 'react';
-import { useCoachStore, useProfileStore, useProgramsStore } from '../../core/store';
+import { useCoachStore, useJournalStore, useProfileStore, useProgramsStore } from '../../core/store';
 import { currentWeek, finishedSessions, phaseForWeek } from '../../core/coach';
+import { missingWorkoutEntries } from '../../core/journalSync';
+import { entryToSession } from '../../core/journalStats';
 import { useExercises, usePicker } from '../../hooks/useExercises';
 import { analyzePhase, type PlanReport } from '../../core/planAdvisor';
 import {
@@ -15,6 +17,7 @@ import {
   Card, Chevron, Hint, PrimaryButton, Toast,
 } from './common';
 import { normalizeExerciseKey } from '../../core/exercises';
+import { buildAdvice } from '../../core/trainingAdvice';
 
 const PERIOD_DAYS = [7, 30, 90];
 
@@ -73,22 +76,37 @@ function hrWithZone(hr: number, age: number): string {
   return `${v} уд/мин · выше жёсткой (от ${z4})`;
 }
 
-export function AnalysisTab() {
+export function AnalysisTab({ digest = false, days }: { digest?: boolean; days?: number } = {}) {
   const coach = useCoachStore();
   const { sessions: allSessions } = coach;
+  const { entries } = useJournalStore();
   const { profile } = useProfileStore();
   const { getById } = useProgramsStore();
-  const sessions = finishedSessions(allSessions);
+  // Журнал — единый источник. Сессии догоняют только ещё не записанные
+  // тренировки: после импорта из APK сессий может не быть вовсе.
+  const sessions = useMemo(() => {
+    const adds = missingWorkoutEntries(
+      entries, finishedSessions(allSessions),
+      id => getById(id)?.name,
+    );
+    const all = adds.length ? [...entries, ...adds] : entries;
+    return all
+      .filter(e => (e.items || []).length > 0)
+      .map(entryToSession);
+  }, [entries, allSessions, getById]);
   const { exercises, muscleGroups, groupNameById, byName } = useExercises();
   const picker = usePicker();
   const [periodDays, setPeriodDays] = useState(30);
+  // Встроенный анализ в «Дневнике» живёт по диапазону объёма: отдельные чипы
+  // периода не нужны, а цифры должны совпадать с карточкой объёма.
+  const activeDays = digest && days ? days : periodDays;
   const [toast, setToast] = useState<string | null>(null);
   // Свёрнутость разделов — как в Android (AnalysisFragment.applySectionState).
   const [exCollapsed, setExCollapsed] = useState(false);
   const [tipsCollapsed, setTipsCollapsed] = useState(false);
 
   const now = Date.now();
-  const fromMs = now - periodDays * 24 * 3600 * 1000;
+  const fromMs = now - activeDays * 24 * 3600 * 1000;
   const toMs = now;
 
   // Имя упражнения → мышечная группа: объём считается по группе, а не по
@@ -154,7 +172,36 @@ export function AnalysisTab() {
       .sort((a, b) => (b.plan ?? -1) - (a.plan ?? -1) || b.fact - a.fact || a.group.localeCompare(b.group, 'ru'));
   }, [plan, report]);
 
+  // Отклонения по объёму для встроенного анализа: таблица «план vs факт» остаётся
+  // в календаре, здесь нужен только вывод — где недобор и где перебор.
+  const planDeviations = useMemo(() => {
+    if (!digest || !plan) return [] as string[];
+    const planMap = new Map(plan.rep.groupVolume);
+    const fact = (g: string) => Math.round(report.byMuscle.get(g)?.setsPerWeek ?? 0);
+    const groups = [...planMap.keys()].filter(g => (planMap.get(g) || 0) > 0);
+    const out: string[] = [];
+    groups
+      .filter(g => fact(g) - planMap.get(g)! <= -Math.max(2, Math.round(planMap.get(g)! * 0.25)))
+      .sort((a, b) => (fact(a) - planMap.get(a)!) - (fact(b) - planMap.get(b)!))
+      .slice(0, 3)
+      .forEach(g => out.push(`${g}: ${fact(g)} из ${planMap.get(g)} подходов — план недели недобран.`));
+    groups
+      .filter(g => fact(g) - planMap.get(g)! >= Math.max(3, Math.round(planMap.get(g)! * 0.4)))
+      .sort((a, b) => (fact(b) - planMap.get(b)!) - (fact(a) - planMap.get(a)!))
+      .slice(0, 2)
+      .forEach(g => out.push(`${g}: ${fact(g)} из ${planMap.get(g)} — больше плана, следите за восстановлением.`));
+    return out;
+  }, [digest, plan, report]);
+
   const heart = useMemo(() => heartFacts(sessions || [], fromMs, toMs), [sessions, fromMs, toMs]);
+
+  // «Рекомендации»: встроенный разбор вместо старых карточек «Что делать»
+  // и «Отклонения». Один источник и один порядок: вывод → отклонения → что делать.
+  const advice = useMemo(
+    () => buildAdvice(report, null, plan ? plan.rep.groupVolume : null,
+      program?.daysPerWeek ?? 0, activeDays),
+    [report, plan, program, activeDays],
+  );
 
   const sharePct = report.totalDurationSec > 0 ? Math.round(report.workSharePct) : 0;
 
@@ -302,7 +349,7 @@ export function AnalysisTab() {
         for (const f of report.flags) lines.push(`- ${f.text}`);
       }
 
-      const name = `fitguide_analysis_${periodDays}d.txt`;
+      const name = `fitguide_analysis_${activeDays}d.txt`;
       const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -321,7 +368,8 @@ export function AnalysisTab() {
 
   return (
     <div className="pb-6 space-y-2">
-      {/* Период */}
+      {/* Период: в «Дневнике» диапазон задаёт карточка объёма */}
+      {!digest && (
       <Card className="mt-2">
         <div className="text-[15px] font-bold" style={{ color: 'var(--color-text-main)' }}>
           Период
@@ -341,6 +389,7 @@ export function AnalysisTab() {
           })}
         </div>
       </Card>
+      )}
 
       {empty && (
         <Hint className="px-8 py-12 text-center text-[15px]">
@@ -350,6 +399,7 @@ export function AnalysisTab() {
 
       {!empty && (
         <>
+          {!digest && (
           <Card>
             <div className="text-[15px] font-bold" style={{ color: 'var(--color-text-main)' }}>
               Сводка
@@ -374,8 +424,9 @@ export function AnalysisTab() {
               ))}
             </div>
           </Card>
+          )}
 
-          {report.byMuscle.size > 0 && (
+          {!digest && report.byMuscle.size > 0 && (
             <Card>
               <div className="text-[15px] font-bold" style={{ color: 'var(--color-text-main)' }}>
                 Объём по мышцам
@@ -413,7 +464,7 @@ export function AnalysisTab() {
             </Card>
           )}
 
-          {plan && planRows.length > 0 && (
+          {!digest && plan && planRows.length > 0 && (
             <Card>
               <div className="text-[15px] font-bold" style={{ color: 'var(--color-text-main)' }}>
                 План vs факт
@@ -422,7 +473,7 @@ export function AnalysisTab() {
                 {plan.phaseLabel
                   ? `«${plan.programName}» · ${plan.phaseLabel} · неделя ${plan.week}`
                   : `«${plan.programName}» · неделя ${plan.week}`}
-                {' · '}подходов в неделю
+                {' · '}подходов в неделю · план — текущая фаза, факт — за выбранный период
               </div>
               <div className="mt-1 grid grid-cols-[1fr_64px_64px] gap-x-2 text-[12px]"
                 style={{ color: 'var(--color-text-secondary)' }}>
@@ -446,7 +497,7 @@ export function AnalysisTab() {
             </Card>
           )}
 
-          {report.weeks.some(w => w.workouts > 0 || w.sets > 0) && (
+          {!digest && report.weeks.some(w => w.workouts > 0 || w.sets > 0) && (
             <Card>
               <div className="text-[15px] font-bold" style={{ color: 'var(--color-text-main)' }}>
                 Динамика по неделям
@@ -469,6 +520,7 @@ export function AnalysisTab() {
             </Card>
           )}
 
+          {!digest && (
           <Card>
             <button
               type="button"
@@ -517,8 +569,51 @@ export function AnalysisTab() {
               </>
             )}
           </Card>
+          )}
 
-          {report.tips.length > 0 && (
+          {digest && (
+            <Card>
+              <div className="text-[14px] leading-snug" style={{ color: 'var(--color-text-main)' }}>
+                {advice.verdict}
+              </div>
+
+              <div className="mt-3 text-[13px] font-bold" style={{ color: 'var(--color-text-secondary)' }}>
+                Отклонения
+              </div>
+              <div className="mt-1 space-y-1">
+                {advice.deviations.length === 0 ? (
+                  <div className="text-[13px] leading-snug" style={{ color: '#2FA84F' }}>
+                    • Отклонений нет — режим ровный.
+                  </div>
+                ) : advice.deviations.map((d, i) => (
+                  <div key={i} className="text-[13px] leading-snug" style={{
+                    color: d.severity === 2 ? '#DF4A45'
+                      : d.severity === 1 ? '#D89A1F' : 'var(--color-text-secondary)',
+                  }}>
+                    • {d.text}
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-3 text-[13px] font-bold" style={{ color: 'var(--color-text-secondary)' }}>
+                Что делать
+              </div>
+              <div className="mt-1 space-y-2">
+                {advice.recommendations.map((r, i) => (
+                  <div key={i}>
+                    <div className="text-[14px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+                      {r.title}
+                    </div>
+                    <div className="pl-[14px] text-[13px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
+                      {r.text}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {!digest && report.tips.length > 0 && (
             <Card>
               <button
                 type="button"
@@ -547,12 +642,17 @@ export function AnalysisTab() {
             </Card>
           )}
 
-          {report.flags.length > 0 && (
+          {!digest && (report.flags.length > 0 || planDeviations.length > 0) && (
             <Card>
               <div className="text-[15px] font-bold" style={{ color: 'var(--color-text-main)' }}>
                 Отклонения
               </div>
               <div className="mt-1.5 space-y-1">
+                {planDeviations.map((t, i) => (
+                  <div key={`plan-${i}`} className="text-[13px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
+                    • {t}
+                  </div>
+                ))}
                 {report.flags.map((f, i) => (
                   <div key={i} className="text-[13px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
                     • {f.text}
@@ -564,9 +664,11 @@ export function AnalysisTab() {
         </>
       )}
 
-      <PrimaryButton className="mt-4 h-11" onClick={saveReport}>
-        Выгрузить отчёт
-      </PrimaryButton>
+      {!digest && (
+        <PrimaryButton className="mt-4 h-11" onClick={saveReport}>
+          Выгрузить отчёт
+        </PrimaryButton>
+      )}
 
       {toast && <Toast text={toast} />}
     </div>

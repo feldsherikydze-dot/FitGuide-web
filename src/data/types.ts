@@ -115,6 +115,11 @@ export interface SessionItem {
   gradePct?: number;
   /** Сопротивление тренажёра 1–10 (вело, гребной, эллипс, степпер). */
   resistance?: number;
+  /**
+   * Плановая длительность подхода, секунд — снимок слота на старте тренировки.
+   * Кардио: правка «Минут» меняет и его, иначе таймер шёл бы по старой дозе.
+   */
+  workSec?: number;
   reps: number;
   sets: number;          // реально выполнено подходов
   targetSets: number;    // план по программе (0 = не задано)
@@ -372,12 +377,18 @@ export interface JournalSetFact {
   kcal?: number;
   /** Скорость кардио, км/ч (0/undefined = не задана). */
   speedKmh?: number;
+  /** Наклон дорожки, % (0/undefined = ровно). */
+  gradePct?: number;
+  /** Сопротивление тренажёра 1–10 (0/undefined = не задано). */
+  resistance?: number;
   /** Отметка «как зашло»: 0 нет, 1 отказ, 2 в самый раз, 3 легко. */
   feel?: number;
 }
 
 export interface JournalEntry {
   id: string;
+  /** Сессия тренера, из которой сделана запись: удаление сессии убирает и её. */
+  sessionId?: string;
   date: number;
   title: string;
   text: string;

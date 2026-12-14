@@ -1,9 +1,10 @@
 // Вкладка «1ПМ» (порт OneRmFragment + activity_one_rm.xml).
 
 import { useEffect, useMemo, useState } from 'react';
-import { useCoachStore, useOneRmStore, usePrStore } from '../../core/store';
+import { useCoachStore, useJournalStore, useOneRmStore, usePrStore, useProgramsStore } from '../../core/store';
 import { finishedSessions } from '../../core/coach';
-import { epley1RM } from '../../core/generator';
+import { missingWorkoutEntries } from '../../core/journalSync';
+import { estimateRm, RM_MAX_REPS } from '../../core/journalStats';
 import { getString, setString } from '../../core/storage';
 import {
   Card, Dialog, DialogAction, ExercisePicker, Field, Hint, OutlineButton, PrimaryButton,
@@ -22,8 +23,10 @@ function workWeights(oneRm: number): string {
 }
 
 export function OneRmTab() {
+  const { entries } = useJournalStore();
   const { sessions: allSessions } = useCoachStore();
   const sessions = finishedSessions(allSessions);
+  const { programs } = useProgramsStore();
   const { oneRms, put, remove } = useOneRmStore();
   const { prs } = usePrStore();
   const [exercise, setExercise] = useState(() => getString('one_rm_exercise', ''));
@@ -41,7 +44,11 @@ export function OneRmTab() {
   const result = useMemo(() => {
     const w = parseNum(weight);
     const r = parseInt10(reps);
-    return w > 0 && r > 0 ? epley1RM(w, r) : 0;
+    return estimateRm(w, r);
+  }, [weight, reps]);
+
+  const tooManyReps = useMemo(() => {
+    return parseInt10(reps) > RM_MAX_REPS && parseNum(weight) > 0;
   }, [weight, reps]);
 
   const prefill = (name: string, force: boolean) => {
@@ -52,17 +59,36 @@ export function OneRmTab() {
     let bestReps = 0;
     const manual = prs
       .filter(p => p.name.toLowerCase() === name.toLowerCase())
-      .map(p => ({ ...p, rm: epley1RM(p.weight, p.reps) }))
+      .map(p => ({ ...p, rm: estimateRm(p.weight, p.reps) }))
+      .filter(p => p.rm > 0)
       .sort((a, b) => b.rm - a.rm)[0];
     if (manual) {
       best = manual.rm;
       bestWeight = manual.weight;
       bestReps = manual.reps;
     }
-    for (const s of sessions) {
-      for (const it of s.items) {
+    const adds = missingWorkoutEntries(
+      entries, sessions,
+      id => programs.find(p => p.id === id)?.name,
+    );
+    const all = adds.length ? [...entries, ...adds] : entries;
+    for (const e of all) {
+      const covered = new Set<string>();
+      for (const f of e.setFacts || []) {
+        if (!f.exercise) continue;
+        covered.add(f.exercise);
+        if (f.exercise.toLowerCase() !== name.toLowerCase()) continue;
+        const rm = estimateRm(f.weightKg || 0, f.reps || 0);
+        if (rm > best) {
+          best = rm;
+          bestWeight = f.weightKg || 0;
+          bestReps = f.reps || 0;
+        }
+      }
+      for (const it of e.items || []) {
+        if (covered.has(it.exercise)) continue;
         if (it.exercise.toLowerCase() !== name.toLowerCase()) continue;
-        const rm = epley1RM(it.weightKg, it.reps);
+        const rm = estimateRm(it.weightKg, it.reps);
         if (rm > best) {
           best = rm;
           bestWeight = it.weightKg;
@@ -105,7 +131,11 @@ export function OneRmTab() {
       showToast('Введите рабочий вес и повторения');
       return;
     }
-    const value = epley1RM(w, r);
+    if (r > RM_MAX_REPS) {
+      showToast('1ПМ считаем по 1–10 повторам — укажи меньшее число');
+      return;
+    }
+    const value = estimateRm(w, r);
     put(exercise, value);
     showToast(`Сохранено: ${exercise} — 1ПМ ${trimNum(value)} кг`);
   };
@@ -126,8 +156,14 @@ export function OneRmTab() {
 
         <div className="mt-2.5 flex gap-2">
           <Field value={weight} onChange={setWeight} placeholder="Рабочий вес, кг" className="flex-1" />
-          <Field value={reps} onChange={setReps} placeholder="Повторения (до 12)" inputMode="numeric" className="flex-1" />
+          <Field value={reps} onChange={setReps} placeholder="Повторения (1–10)" inputMode="numeric" className="flex-1" />
         </div>
+
+        {tooManyReps && (
+          <div className="mt-2 text-[13px]" style={{ color: 'var(--p-labels-text)' }}>
+            Больше 10 повторов — 1ПМ не оцениваем: формула Эпли на таком диапазоне врёт.
+          </div>
+        )}
 
         {result > 0 && (
           <div className="mt-3 text-[20px] font-bold" style={{ color: 'var(--p-labels-text)' }}>
@@ -136,8 +172,8 @@ export function OneRmTab() {
         )}
 
         <Hint className="mt-1.5" style={{ fontSize: 11 }}>
-          Формула Эпли (оценка, не заменяет реальный максимум). Если упражнение есть в рекордах —
-          лучший подход подставится сам.
+          Формула Эпли на 1–10 повторах (оценка, не заменяет реальный максимум).
+          Если упражнение есть в рекордах — лучший подход подставится сам.
         </Hint>
 
         <PrimaryButton className="mt-3" onClick={save}>Сохранить</PrimaryButton>

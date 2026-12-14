@@ -53,6 +53,7 @@ export function computeVolume(
   entries: JournalEntry[],
   exercises: Exercise[],
   groupNames?: Record<string, string>,
+  days = 7,
 ): VolumeRow[] {
   const byExercise = new Map<string, Exercise>();
   for (const ex of exercises) {
@@ -69,12 +70,14 @@ export function computeVolume(
     }
   }
   const rows: VolumeRow[] = [];
+  const span = Math.max(1, days);
   for (const [key, sets] of setsByCat) {
     const cat = VOLUME_CATEGORIES.find(c => c.key === key);
     rows.push({
       key,
       name: cat?.name || groupNames?.[key] || key,
-      sets,
+      // Нормы недельные: за 30/90 дней сырые подходы давали ложный «перебор».
+      sets: Math.round((sets * 7) / span),
       min: cat?.min || 0,
       max: cat?.max || 0,
     });

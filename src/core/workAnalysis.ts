@@ -135,6 +135,10 @@ export interface Report {
   workedSec: number;
   workSharePct: number;
   sets: number;
+  /** Сколько подходов с фактическим временем под нагрузкой (данные таймера). */
+  timedSets: number;
+  /** Сколько подходов с плановым временем — по ним считается отработка плана. */
+  planTimedSets: number;
   planPct: number;
   tonnage: number;
   /** Цель, под которую считаны нормы объёма (для подписи и флагов). */
@@ -191,7 +195,7 @@ export function buildReport(
 ): Report {
   const r: Report = {
     workouts: 0, totalDurationSec: 0, workedSec: 0, workSharePct: 0,
-    sets: 0, planPct: 0, tonnage: 0, goal: goal || null,
+    sets: 0, timedSets: 0, planTimedSets: 0, planPct: 0, tonnage: 0, goal: goal || null,
     byExercise: new Map(), byMuscle: new Map(), weeks: [], flags: [], tips: [],
     isEmpty: () => r.workouts === 0,
   };
@@ -232,12 +236,34 @@ export function buildReport(
     const weekIdx = Math.floor((s.ts - fromMs) / WEEK_MS);
     const deload = !!s.deload;
 
-    const facts = s.setFacts && s.setFacts.length
-      ? s.setFacts
-      : s.items.flatMap(it => Array.from({ length: Math.max(0, it.sets || 0) }, () => ({
-        exercise: it.exercise, feel: it.feel || 2, reps: it.reps, weightKg: it.weightKg,
-        actualSec: 0, plannedSec: 0,
-      })));
+    // Факты + план по упражнениям, где фактов не хватает. Раньше наличие
+    // хоть одного факта отбрасывало всю запись: в тренировке с таймером на
+    // одном жиме присед и икры молча выпадали из анализа. Синтетический факт
+    // даёт подход, вес и повторы, но не даёт время, темп и самочувствие.
+    const facts = (() => {
+      const out = [...(s.setFacts || [])];
+      const counted = new Map<string, number>();
+      for (const f of out) {
+        if (!f.exercise) continue;
+        counted.set(f.exercise, (counted.get(f.exercise) || 0) + 1);
+      }
+      for (const it of s.items) {
+        const need = Math.max(1, it.sets || 1);
+        const have = counted.get(it.exercise) || 0;
+        for (let i = have; i < need; i++) {
+          out.push({
+            exercise: it.exercise,
+            feel: it.feel || 2,
+            reps: it.reps,
+            weightKg: it.weightKg,
+            actualSec: 0,
+            plannedSec: 0,
+          });
+        }
+        counted.set(it.exercise, Math.max(have, need));
+      }
+      return out;
+    })();
 
     const plannedReps = new Map<string, number>();
     for (const it of s.items) {
@@ -247,6 +273,8 @@ export function buildReport(
     for (const f of facts) {
       if (!f.exercise) continue;
       r.sets++;
+      if ((f.actualSec || 0) > 0) r.timedSets++;
+      if ((f.plannedSec || 0) > 0) r.planTimedSets++;
       let st = r.byExercise.get(f.exercise);
       if (!st) {
         st = {
