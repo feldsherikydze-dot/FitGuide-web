@@ -195,13 +195,9 @@ function NumberInput({ value, onChange, min = 0, max, integer = false, className
       autoCapitalize="off"
       spellCheck={false}
       value={focused ? draft : String(value)}
-      onFocus={e => {
-        const el = e.currentTarget;
+      onFocus={() => {
         setFocused(true);
         setDraft(String(value));
-        // Тап по ячейке выделяет число: новое значение печатается сразу,
-        // без ручного стирания старого (как в числовых полях iOS).
-        requestAnimationFrame(() => el.select());
       }}
       onChange={e => {
         const raw = clean(e.target.value);
