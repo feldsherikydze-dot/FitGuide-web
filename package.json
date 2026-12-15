@@ -1,7 +1,7 @@
 {
   "name": "fitguide-web",
   "private": true,
-  "version": "1.15.56",
+  "version": "1.15.57",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,8 +10,9 @@
     "preview": "vite preview",
     "icons": "node scripts/generate-icons.mjs",
     "muscle-icons": "node scripts/gen-muscle-icons.mjs",
-    "selftest": "node scripts/fixtures.mjs && node scripts/selftest.mjs",
+    "selftest": "node scripts/fixtures.mjs && node scripts/anatomy-filter.mjs && node scripts/selftest.mjs",
     "fixtures": "node scripts/fixtures.mjs",
+    "filter-test": "node scripts/anatomy-filter.mjs",
     "sync:fixtures": "node scripts/sync-fixtures.mjs",
     "deploy": "git add -A && git commit -m \"Обновление FitGuide Web\" || echo \"Нет изменений\" && git push",
     "gencheck": "node scripts/gencheck.mjs",

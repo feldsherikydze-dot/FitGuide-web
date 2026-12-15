@@ -4,7 +4,7 @@
 // Данные — src/data/anatomy.json (общий с Android assets/anatomy.json).
 
 import type { ReactNode } from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronRight, AlertCircle } from 'lucide-react';
 import { PageHeader, MaskIcon, asset } from '../components/ui';
@@ -14,6 +14,7 @@ import {
   ratingStars, isBasicExercise, isIsolationExercise, levelBadgeOf,
 } from '../core/exercises';
 import { buildExerciseIndex, byGroupPrimary, pluralExercises } from '../core/exerciseIndex';
+import { filterAnatomyExercises } from '../core/anatomyFilter';
 import { slotColor, blend, contrastOn } from '../core/palette';
 import type { Exercise } from '../data/types';
 import anatomy from '../data/anatomy.json';
@@ -332,8 +333,25 @@ export function AnatomyDetailPage() {
   const { exercises, muscleGroups, findById } = useExercises();
   const [tab, setTab] = useState<'anatomy' | 'exercises'>('anatomy');
 
+  // Фильтр вкладки «Упражнения» — как в «Базе упражнений»: пучок, тип, поиск.
+  const [exQuery, setExQuery] = useState('');
+  const [exSubgroup, setExSubgroup] = useState('');
+  const [exType, setExType] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+
   const muscle = useMemo(() => MUSCLES.find(m => m.id === id), [id]);
   const cardio = id === 'g17';
+  const group = useMemo(() => muscleGroups.find(g => g.id === id), [muscleGroups, id]);
+  const subgroups = group?.subgroups || [];
+
+  // Переход к другой мышце — чистый фильтр, иначе выбранный пучок чужой группы
+  // оставит пустой список без объяснения.
+  useEffect(() => {
+    setExQuery('');
+    setExSubgroup('');
+    setExType('');
+    setFilterOpen(false);
+  }, [id]);
 
   const index = useMemo(
     () => buildExerciseIndex(muscleGroups, exercises),
@@ -343,6 +361,13 @@ export function AnatomyDetailPage() {
     () => sortExercises(byGroupPrimary(index, id)),
     [index, id],
   );
+
+  const filtered = useMemo(
+    () => filterAnatomyExercises(list, { query: exQuery, subgroup: exSubgroup, type: exType }),
+    [list, exQuery, exSubgroup, exType],
+  );
+  const filterActive = !!exQuery.trim() || !!exSubgroup || !!exType;
+  const activeFilterCount = (exQuery.trim() ? 1 : 0) + (exSubgroup ? 1 : 0) + (exType ? 1 : 0);
 
   if (!muscle && !cardio) {
     return (
@@ -514,10 +539,97 @@ export function AnatomyDetailPage() {
 
         {showExercises && (
           <div className="mt-5">
-            <p className="text-[13px] leading-relaxed mb-3" style={{ color: 'var(--color-text-secondary)' }}>
-              {pluralExercises(list.length)} — нажмите, чтобы открыть карточку.
-            </p>
-            {list.map(ex => {
+            {list.length > 0 && (
+              <>
+                <p className="text-[13px] leading-relaxed mb-2" style={{ color: 'var(--color-text-secondary)' }}>
+                  {filterActive
+                    ? `Показано ${filtered.length} из ${list.length} — нажмите, чтобы открыть карточку.`
+                    : `${pluralExercises(list.length)} — нажмите, чтобы открыть карточку.`}
+                </p>
+
+                {/* Кнопка «Фильтр»: пока не нажали — вариантов не видно. */}
+                <div className="mb-3">
+                  <button
+                    onClick={() => setFilterOpen(v => !v)}
+                    aria-expanded={filterOpen}
+                    className={`fg-chip flex items-center gap-1.5 ${filterOpen || filterActive ? 'fg-chip-on' : ''}`}
+                  >
+                    <MaskIcon
+                      src={asset('icons/ic_equalizer.svg')}
+                      color={filterOpen || filterActive ? 'var(--p-on-circle)' : 'var(--p-labels-text)'}
+                      size={16}
+                    />
+                    Фильтр{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ''}
+                  </button>
+                </div>
+
+                {filterOpen && (
+                  <>
+                    {subgroups.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mb-1.5">
+                        <button
+                          onClick={() => setExSubgroup('')}
+                          className={`fg-chip ${exSubgroup === '' ? 'fg-chip-on' : ''}`}
+                        >
+                          Все пучки
+                        </button>
+                        {subgroups.map(sg => (
+                          <button
+                            key={sg.id}
+                            onClick={() => setExSubgroup(sg.id)}
+                            className={`fg-chip ${exSubgroup === sg.id ? 'fg-chip-on' : ''}`}
+                          >
+                            {sg.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-1.5 mb-3">
+                      {[
+                        { v: '', label: 'Все' },
+                        { v: 'basic', label: 'Базовые' },
+                        { v: 'isolation', label: 'Изолирующие' },
+                      ].map(t => (
+                        <button
+                          key={t.v}
+                          onClick={() => setExType(t.v)}
+                          className={`fg-chip ${exType === t.v ? 'fg-chip-on' : ''}`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Поиск — внизу панели, под чипами. */}
+                    <div
+                      className="flex items-center min-h-[50px] px-4 py-2 rounded-[16px]"
+                      style={{ background: 'var(--color-surface-variant)', border: '1px solid var(--color-outline)' }}
+                    >
+                      <MaskIcon src={asset('icons/ic_search.svg')} color="var(--color-text-secondary)" size={20} />
+                      <input
+                        value={exQuery}
+                        onChange={e => setExQuery(e.target.value)}
+                        placeholder="Найти упражнение…"
+                        className="flex-1 min-w-0 ml-2.5 bg-transparent outline-none text-[15px]"
+                        style={{ color: 'var(--color-text-main)' }}
+                      />
+                      {exQuery && (
+                        <button
+                          onClick={() => setExQuery('')}
+                          aria-label="Очистить"
+                          className="w-9 h-9 flex items-center justify-center flex-shrink-0 active:opacity-70"
+                        >
+                          <MaskIcon src={asset('icons/ic_close.svg')} color="var(--color-text-secondary)" size={18} />
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+
+            {filtered.map(ex => {
               const section = sectionOf(ex);
               const header = section !== lastSection ? section : null;
               lastSection = section;
@@ -533,6 +645,11 @@ export function AnatomyDetailPage() {
                 </div>
               );
             })}
+            {filtered.length === 0 && list.length > 0 && (
+              <p className="text-center py-10 text-[14px]" style={{ color: 'var(--color-text-secondary)' }}>
+                Под такой отбор упражнений нет — измените пучок, тип или запрос.
+              </p>
+            )}
             {list.length === 0 && (
               <p className="text-center py-10 text-[14px]" style={{ color: 'var(--color-text-secondary)' }}>
                 Для этой мышцы упражнений в базе пока нет.
