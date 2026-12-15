@@ -109,6 +109,74 @@ function fmtKg(w: number): string {
 }
 
 /** Упражнение одной строкой: название · подходы×повторы · вес (WorkoutText.exerciseLine). */
+/**
+ * Числовое поле подхода. Раньше это был `type="number"` с числом в состоянии:
+ * на iPhone стирание превращало пустую строку в 0, и следующая цифра
+ * печаталась перед нулём («0» → «01» → «012»). Теперь, пока поле в фокусе,
+ * показывается черновик строкой; в состояние уходит разобранное число,
+ * а пустое поле не подменяется нулём. На blur — нормализация и границы.
+ */
+function NumberInput({ value, onChange, min = 0, max, integer = false, className }: {
+  value: number;
+  onChange: (n: number) => void;
+  min?: number;
+  max?: number;
+  integer?: boolean;
+  className?: string;
+}) {
+  const [draft, setDraft] = useState(() => String(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) setDraft(String(value));
+  }, [value, focused]);
+
+  const clamp = (n: number) => Math.max(min, max === undefined ? n : Math.min(max, n));
+  const parse = (raw: string) => integer
+    ? parseInt(raw, 10)
+    : parseFloat(raw.replace(',', '.'));
+  const commit = (raw: string) => {
+    const n = parse(raw);
+    if (Number.isFinite(n)) onChange(clamp(n));
+  };
+
+  return (
+    <input
+      type="text"
+      inputMode={integer ? 'numeric' : 'decimal'}
+      enterKeyHint="done"
+      value={focused ? draft : String(value)}
+      onFocus={e => {
+        const el = e.currentTarget;
+        setFocused(true);
+        setDraft(String(value));
+        // Тап по ячейке выделяет число: новое значение печатается сразу,
+        // без ручного стирания старого (как в числовых полях iOS).
+        requestAnimationFrame(() => el.select());
+      }}
+      onChange={e => {
+        const raw = e.target.value.replace(integer ? /[^0-9]/g : /[^0-9.,]/g, '');
+        setDraft(raw);
+        if (raw === '' || raw === '.' || raw === ',') return;
+        if (!integer && (raw.endsWith('.') || raw.endsWith(','))) return;
+        commit(raw);
+      }}
+      onBlur={() => {
+        setFocused(false);
+        const raw = draft.trim();
+        if (raw === '' || raw === '.' || raw === ',') {
+          setDraft(String(value));
+          return;
+        }
+        commit(raw);
+        const n = parse(raw);
+        setDraft(Number.isFinite(n) ? String(clamp(n)) : String(value));
+      }}
+      className={className}
+    />
+  );
+}
+
 function lineOf(it: SessionItem, slot?: Slot): string {
   let s = it.exercise;
   const sets = slot?.sets || it.targetSets || it.sets;
@@ -987,21 +1055,20 @@ export function WorkoutPage() {
         {/* Подходы / Повторы / Вес */}
         <div className={`grid ${timeMode && loadMode && speedMode ? 'grid-cols-4' : (timeMode && !speedMode ? 'grid-cols-2' : 'grid-cols-3')} gap-2 mt-[18px]`}>
           <label className="fg-wk-field">
-            <input
-              type="number" min={1} max={20}
+            <NumberInput
+              integer min={1} max={20}
               value={targetSets}
-              onChange={e => patchItem({ targetSets: Math.max(1, Math.min(20, parseInt(e.target.value, 10) || 1)) })}
+              onChange={v => patchItem({ targetSets: v })}
               className="fg-wk-input text-center fg-tnum text-[18px]"
             />
             <span>Подходы</span>
           </label>
           {!staticTime && (
           <label className="fg-wk-field">
-            <input
-              type="number" min={cardio ? 1 : 0}
+            <NumberInput
+              integer min={cardio ? 1 : 0} max={cardio ? 120 : undefined}
               value={cardio ? Math.max(1, Math.round(workTotal / 60)) : curItem.reps}
-              onChange={e => {
-                const v = Math.max(0, parseInt(e.target.value, 10) || 0);
+              onChange={v => {
                 if (!cardio) {
                   patchItem({ reps: v });
                   return;
@@ -1019,10 +1086,10 @@ export function WorkoutPage() {
           )}
           {speedMode && (
           <label className="fg-wk-field">
-            <input
-              type="number" step="0.5" min={0}
+            <NumberInput
+              min={0}
               value={curItem.speedKmh || 0}
-              onChange={e => patchItem({ speedKmh: Math.max(0, parseFloat(e.target.value) || 0) })}
+              onChange={v => patchItem({ speedKmh: v })}
               className="fg-wk-input text-center fg-tnum text-[18px]"
             />
             <span>Скорость, км/ч</span>
@@ -1030,10 +1097,10 @@ export function WorkoutPage() {
           )}
           {gradeMode && (
           <label className="fg-wk-field">
-            <input
-              type="number" step="0.5" min={0} max={20}
+            <NumberInput
+              min={0} max={20}
               value={curItem.gradePct || 0}
-              onChange={e => patchItem({ gradePct: Math.max(0, Math.min(20, parseFloat(e.target.value) || 0)) })}
+              onChange={v => patchItem({ gradePct: v })}
               className="fg-wk-input text-center fg-tnum text-[18px]"
             />
             <span>Наклон, %</span>
@@ -1041,10 +1108,10 @@ export function WorkoutPage() {
           )}
           {resistMode && (
           <label className="fg-wk-field">
-            <input
-              type="number" min={0} max={10}
+            <NumberInput
+              integer min={0} max={10}
               value={curItem.resistance || 0}
-              onChange={e => patchItem({ resistance: Math.max(0, Math.min(10, parseInt(e.target.value, 10) || 0)) })}
+              onChange={v => patchItem({ resistance: v })}
               className="fg-wk-input text-center fg-tnum text-[18px]"
             />
             <span>Уровень</span>
@@ -1052,10 +1119,10 @@ export function WorkoutPage() {
           )}
           {!cardio && (
           <label className="fg-wk-field">
-            <input
-              type="number" step="0.5" min={0}
+            <NumberInput
+              min={0}
               value={curItem.weightKg}
-              onChange={e => patchItem({ weightKg: Math.max(0, parseFloat(e.target.value) || 0) })}
+              onChange={v => patchItem({ weightKg: v })}
               className="fg-wk-input text-center fg-tnum text-[18px]"
             />
             <span>Вес, кг</span>
