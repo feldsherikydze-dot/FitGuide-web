@@ -16,7 +16,7 @@ import { getJSON, setJSON, setString, KEYS, getString } from '../core/storage';
 import { usePlayer } from '../core/player';
 import { getWaterToday, addWater, getWaterGoal, liters } from '../core/water';
 import { fetchWeek, weatherEmoji, useWeather, type DayForecast } from '../core/weather';
-import { slotColor } from '../core/palette';
+import { slotColor, activeTheme } from '../core/palette';
 
 // Порядок ярлыков — как buildTools() в MainActivity
 const TOOLS: ToolDef[] = [
@@ -53,6 +53,9 @@ export function HubPage() {
   const circle = slotColor('circleIcons');
   const outline = slotColor('outline');
   const labels = slotColor('labelsButtons');
+  // Светлая тема: окна (B) белые, и большой баннер сливается с фоном.
+  // Возвращаем акцент подложкой пресета и более заметной обводкой.
+  const isLight = activeTheme() === 'light';
 
   const [now, setNow] = useState(new Date());
   const [query, setQuery] = useState('');
@@ -373,7 +376,13 @@ export function HubPage() {
       {/* Карточка: часы, погода, неделя — чёрный фон (B), розовая обводка (A) */}
       <div className="mx-4 mt-2 mb-1 fg-banner px-3.5 py-2.5 select-none cursor-pointer"
         onClick={() => navigate('/diary?tab=calendar')}
-        style={{ background: labels, border: `1px solid ${outline}`, borderRadius: '16px', color: 'var(--p-on-labels)' }}>
+        style={{
+          background: isLight ? 'var(--p-preset-tint)' : labels,
+          border: `${isLight ? 1.5 : 1}px solid ${outline}`,
+          borderRadius: '16px',
+          color: 'var(--p-on-labels)',
+          boxShadow: isLight ? '0 2px 10px rgba(0, 0, 0, 0.08)' : 'none',
+        }}>
         <div className="flex items-start justify-between gap-3">
           <div className="text-[36px] font-bold leading-none" style={{ color: 'var(--p-on-labels)' }}>
             {timeStr}

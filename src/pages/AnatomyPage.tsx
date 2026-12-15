@@ -604,7 +604,7 @@ export function AnatomyDetailPage() {
                     {/* Поиск — внизу панели, под чипами. */}
                     <div
                       className="flex items-center min-h-[50px] px-4 py-2 rounded-[16px]"
-                      style={{ background: 'var(--color-surface-variant)', border: '1px solid var(--color-outline)' }}
+                      style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)' }}
                     >
                       <MaskIcon src={asset('icons/ic_search.svg')} color="var(--color-text-secondary)" size={20} />
                       <input
