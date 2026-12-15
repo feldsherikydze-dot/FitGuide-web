@@ -110,6 +110,35 @@ function fmtKg(w: number): string {
 
 /** Упражнение одной строкой: название · подходы×повторы · вес (WorkoutText.exerciseLine). */
 /**
+ * Сколько пикселей снизу закрыто экранной клавиатурой. На iPhone `position:
+ * fixed` считается от layout viewport, который клавиатура не уменьшает, —
+ * модалки с полем ввода уезжали под клавиатуру, и кнопка «Дальше» была
+ * недоступна. На Android Chrome layout обычно ужимается сам, тогда 0.
+ */
+function useKeyboardInset(): number {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => {
+      const hidden = window.innerHeight - (vv.offsetTop + vv.height);
+      // Порог отсекает адресную строку и анимации, оставляя клавиатуру.
+      setInset(hidden > 120 ? Math.round(hidden) : 0);
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+  return inset;
+}
+
+/**
  * Числовое поле подхода. Раньше это был `type="number"` с числом в состоянии:
  * на iPhone стирание превращало пустую строку в 0, и следующая цифра
  * печаталась перед нулём («0» → «01» → «012»). Теперь, пока поле в фокусе,
@@ -140,11 +169,31 @@ function NumberInput({ value, onChange, min = 0, max, integer = false, className
     if (Number.isFinite(n)) onChange(clamp(n));
   };
 
+  /** Чистим ввод: только цифры (и разделитель), без ведущих нулей и лишних точек. */
+  const clean = (raw: string) => {
+    let s = raw.replace(integer ? /[^0-9]/g : /[^0-9.,]/g, '');
+    // «05» → «5», «00.5» → «0.5», «000» → «0».
+    s = s.replace(/^0+(?=\d)/, '');
+    if (!integer) {
+      const i = s.search(/[.,]/);
+      if (i >= 0) {
+        s = s.slice(0, i + 1) + s.slice(i + 1).replace(/[.,]/g, '');
+      }
+      // Начали с разделителя — показываем «0,»: иначе дробь выглядит как «,5».
+      if (/^[.,]/.test(s)) s = '0' + s;
+    }
+    return s;
+  };
+
   return (
     <input
       type="text"
       inputMode={integer ? 'numeric' : 'decimal'}
       enterKeyHint="done"
+      autoComplete="off"
+      autoCorrect="off"
+      autoCapitalize="off"
+      spellCheck={false}
       value={focused ? draft : String(value)}
       onFocus={e => {
         const el = e.currentTarget;
@@ -155,11 +204,19 @@ function NumberInput({ value, onChange, min = 0, max, integer = false, className
         requestAnimationFrame(() => el.select());
       }}
       onChange={e => {
-        const raw = e.target.value.replace(integer ? /[^0-9]/g : /[^0-9.,]/g, '');
+        const raw = clean(e.target.value);
         setDraft(raw);
         if (raw === '' || raw === '.' || raw === ',') return;
         if (!integer && (raw.endsWith('.') || raw.endsWith(','))) return;
         commit(raw);
+      }}
+      onKeyDown={e => {
+        // Клавиша «готово» на числовой клавиатуре Android/iOS: сохранить
+        // и убрать клавиатуру. Без этого экранная галочка ничего не делала.
+        if (e.key === 'Enter' || e.key === 'Escape') {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
       }}
       onBlur={() => {
         setFocused(false);
@@ -287,6 +344,8 @@ export function WorkoutPage() {
   // Скрининг красных флагов: показываем до первой тренировки, один раз.
   const [redOpen, setRedOpen] = useState(() => redFlagsAnswer() === '');
   const [redAdvice, setRedAdvice] = useState(false);
+  // Высота клавиатуры для модалок: на iPhone fixed-слой её не учитывает.
+  const kbInset = useKeyboardInset();
 
   const exStartRef = useRef(Date.now());
   const setStartRef = useRef(Date.now());
@@ -1052,8 +1111,16 @@ export function WorkoutPage() {
           )}
         </div>
 
-        {/* Подходы / Повторы / Вес */}
-        <div className={`grid ${timeMode && loadMode && speedMode ? 'grid-cols-4' : (timeMode && !speedMode ? 'grid-cols-2' : 'grid-cols-3')} gap-2 mt-[18px]`}>
+        {/* Подходы / Повторы / Вес. Форма ловит клавишу «готово» на
+            числовой клавиатуре: IME-действие отправляет форму, onSubmit
+            снимает фокус и прячет клавиатуру (как в APK). */}
+        <form
+          className={`grid ${timeMode && loadMode && speedMode ? 'grid-cols-4' : (timeMode && !speedMode ? 'grid-cols-2' : 'grid-cols-3')} gap-2 mt-[18px]`}
+          onSubmit={e => {
+            e.preventDefault();
+            (document.activeElement as HTMLElement | null)?.blur();
+          }}
+        >
           <label className="fg-wk-field">
             <NumberInput
               integer min={1} max={20}
@@ -1128,7 +1195,7 @@ export function WorkoutPage() {
             <span>Вес, кг</span>
           </label>
           )}
-        </div>
+        </form>
 
         <div className="text-center pt-[18px] text-[17px] font-bold" style={{ color: 'var(--color-text-main)' }}>
           Подход {doneSets} из {targetSets}
@@ -1383,10 +1450,20 @@ export function WorkoutPage() {
 
       {/* ---------- Фактические повторы подхода ---------- */}
       {repsOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-6"
+        <div className="fixed inset-0 z-50 bg-black/50 flex justify-center px-6"
+          style={{
+            alignItems: kbInset > 0 ? 'flex-end' : 'center',
+            paddingBottom: kbInset > 0 ? kbInset + 12 : 0,
+          }}
           onClick={() => setRepsOpen(false)}>
-          <div className="w-full max-w-md rounded-2xl p-5" style={{ background: 'var(--p-labels)' }}
-            onClick={e => e.stopPropagation()}>
+          <form
+            className="w-full max-w-md rounded-2xl p-5 max-h-full overflow-y-auto"
+            style={{ background: 'var(--p-labels)' }}
+            onClick={e => e.stopPropagation()}
+            onSubmit={e => {
+              e.preventDefault();
+              applyReps();
+            }}>
             <h3 className="text-[18px] font-bold mb-2" style={{ color: 'var(--color-text-main)' }}>
               {timeMode ? 'Сколько минут длился подход?' : 'Сколько повторов получилось?'}
             </h3>
@@ -1394,17 +1471,28 @@ export function WorkoutPage() {
               План: {timeMode ? workLabel(workTotal) : curItem.reps} · подход {doneSets + 1} из {targetSets}
             </div>
             <input
+              autoFocus
               value={repsValue}
               onChange={e => setRepsValue(e.target.value.replace(/[^0-9]/g, ''))}
+              onFocus={e => e.currentTarget.select()}
+              onKeyDown={e => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  applyReps();
+                }
+              }}
               inputMode="numeric"
+              enterKeyHint="done"
+              pattern="[0-9]*"
+              autoComplete="off"
               className="w-full px-3 py-3 rounded-xl border text-[15px]"
               style={{ background: 'var(--p-labels)', borderColor: 'var(--p-outline)', color: 'var(--color-text-main)' }}
             />
             <div className="flex gap-2 mt-4">
-              <button onClick={() => setRepsOpen(false)} className="fg-wk-outline flex-1">Отмена</button>
-              <button onClick={applyReps} className="fg-wk-main flex-1">Дальше</button>
+              <button type="button" onClick={() => setRepsOpen(false)} className="fg-wk-outline flex-1">Отмена</button>
+              <button type="submit" className="fg-wk-main flex-1">Дальше</button>
             </div>
-          </div>
+          </form>
         </div>
       )}
 
@@ -1429,26 +1517,47 @@ export function WorkoutPage() {
 
       {/* ---------- Отдых между подходами ---------- */}
       {restEditOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-6"
+        <div className="fixed inset-0 z-50 bg-black/50 flex justify-center px-6"
+          style={{
+            alignItems: kbInset > 0 ? 'flex-end' : 'center',
+            paddingBottom: kbInset > 0 ? kbInset + 12 : 0,
+          }}
           onClick={() => setRestEditOpen(false)}>
-          <div className="w-full max-w-md rounded-2xl p-5" style={{ background: 'var(--p-labels)' }}
-            onClick={e => e.stopPropagation()}>
+          <form
+            className="w-full max-w-md rounded-2xl p-5 max-h-full overflow-y-auto"
+            style={{ background: 'var(--p-labels)' }}
+            onClick={e => e.stopPropagation()}
+            onSubmit={e => {
+              e.preventDefault();
+              applyRest();
+            }}>
             <h3 className="text-[18px] font-bold mb-2" style={{ color: 'var(--color-text-main)' }}>
               Отдых между подходами
             </h3>
             <div className="text-[13px] font-bold mb-1" style={{ color: 'var(--color-text-secondary)' }}>Секунды</div>
             <input
+              autoFocus
               value={restEditValue}
               onChange={e => setRestEditValue(e.target.value.replace(/[^0-9]/g, ''))}
+              onFocus={e => e.currentTarget.select()}
+              onKeyDown={e => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  applyRest();
+                }
+              }}
               inputMode="numeric"
+              enterKeyHint="done"
+              pattern="[0-9]*"
+              autoComplete="off"
               className="w-full px-3 py-3 rounded-xl border text-[15px]"
               style={{ background: 'var(--p-labels)', borderColor: 'var(--p-outline)', color: 'var(--color-text-main)' }}
             />
             <div className="flex gap-2 mt-4">
-              <button onClick={() => setRestEditOpen(false)} className="fg-wk-outline flex-1">Отмена</button>
-              <button onClick={applyRest} className="fg-wk-main flex-1">Сохранить</button>
+              <button type="button" onClick={() => setRestEditOpen(false)} className="fg-wk-outline flex-1">Отмена</button>
+              <button type="submit" className="fg-wk-main flex-1">Сохранить</button>
             </div>
-          </div>
+          </form>
         </div>
       )}
 
