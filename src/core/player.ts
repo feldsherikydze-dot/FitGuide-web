@@ -48,8 +48,8 @@ export interface PlayerState {
 const LAST_KEY = 'media_last_v1';
 const VOLUME_KEY = 'player_volume';
 
-const IDLE_TITLE = 'Выберите трек или радио';
-const IDLE_SUB = 'Сейчас играет';
+const IDLE_TITLE = 'Выберите трек';
+const IDLE_SUB = 'Откройте плеер';
 
 function restored(): PlayerState {
   const saved = getJSON<{

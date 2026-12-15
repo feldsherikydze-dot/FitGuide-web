@@ -542,6 +542,7 @@ export function HubPage() {
               title: player.title,
               subtitle: player.subtitle,
               playing: player.playing,
+              idle: !player.track,
               onToggle: player.toggle,
               onPrev: player.prev,
               onNext: player.next,

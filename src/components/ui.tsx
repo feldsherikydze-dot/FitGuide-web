@@ -236,6 +236,8 @@ export interface MiniPlayerState {
   title: string;
   subtitle: string;
   playing: boolean;
+  /** Нет трека — транспорт (назад/дальше/стоп) скрыт. */
+  idle?: boolean;
   onToggle: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -249,6 +251,9 @@ export interface MiniPlayerState {
  * полный экран «Плеер», как miniPlayerHost в MainActivity.
  */
 export function MiniPlayer({ state }: { state: MiniPlayerState }) {
+  // Без трека перелистывать/закрывать нечего — прячем кнопки, иначе подписи
+  // обрезаются на узком экране (как и в Android-макете mini_player).
+  const idle = state.idle === true;
   return (
     <div className="px-4 my-1">
       <div
@@ -271,6 +276,7 @@ export function MiniPlayer({ state }: { state: MiniPlayerState }) {
             {state.subtitle}
           </div>
         </div>
+        {!idle && (
         <button
           onClick={e => { e.stopPropagation(); state.onPrev(); }}
           aria-label="Назад"
@@ -278,6 +284,7 @@ export function MiniPlayer({ state }: { state: MiniPlayerState }) {
         >
           <MaskIcon src={asset('icons/ic_skip_prev.svg')} color="var(--p-labels-text)" size={24} />
         </button>
+        )}
         <button
           onClick={e => { e.stopPropagation(); state.onToggle(); }}
           aria-label="Играть / пауза"
@@ -285,6 +292,7 @@ export function MiniPlayer({ state }: { state: MiniPlayerState }) {
         >
           <MaskIcon src={asset(state.playing ? 'icons/ic_pause.svg' : 'icons/ic_play.svg')} color="var(--p-labels-text)" size={26} />
         </button>
+        {!idle && (
         <button
           onClick={e => { e.stopPropagation(); state.onNext(); }}
           aria-label="Дальше"
@@ -292,6 +300,8 @@ export function MiniPlayer({ state }: { state: MiniPlayerState }) {
         >
           <MaskIcon src={asset('icons/ic_skip_next.svg')} color="var(--p-labels-text)" size={24} />
         </button>
+        )}
+        {!idle && (
         <button
           onClick={e => { e.stopPropagation(); state.onClose(); }}
           aria-label="Остановить"
@@ -299,6 +309,7 @@ export function MiniPlayer({ state }: { state: MiniPlayerState }) {
         >
           <MaskIcon src={asset('icons/ic_close.svg')} color="var(--p-labels-text)" size={24} />
         </button>
+        )}
       </div>
     </div>
   );
