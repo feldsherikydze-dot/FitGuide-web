@@ -50,6 +50,15 @@ function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
 
+/** Время черновика тренировки: «14:32» или «1:14:32». */
+function fmtDraftClock(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return h > 0 ? `${h}:${pad2(m)}:${pad2(r)}` : `${m}:${pad2(r)}`;
+}
+
 function todayKey(): string {
   const d = new Date();
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
@@ -172,6 +181,8 @@ export function CoachPage() {
   // Хуки объявлены здесь, до ранних return: иначе при смене программы
   // меняется их число и React падает (#310).
   const [dayConfirm, setDayConfirm] = useState<ProgramDay | null>(null);
+  // Подтверждение «Удалить» для карточки незаконченной тренировки.
+  const [draftDelete, setDraftDelete] = useState(false);
   // Выбранный в пагере день: −1 — «по умолчанию», то есть день по графику.
   const [dayIdx, setDayIdx] = useState<number>(-1);
   useEffect(() => { setDayIdx(-1); }, [coach.activeProgramId]);
@@ -524,6 +535,19 @@ export function CoachPage() {
 
   const draft = coach.sessions.find(s => s.programId === program.id && s.durationSec == null);
   const hasDraft = !!draft;
+  // Карточка продолжения: день черновика (он мог быть выбран вручную),
+  // таймер по session.startedAt и сделанные подходы «N из M».
+  const draftDay = draft ? (phase?.days.find(d => d.title === draft.dayTitle) ?? next ?? null) : null;
+  const draftClock = fmtDraftClock(draft ? (now - (draft.startedAt ?? draft.ts)) / 1000 : 0);
+  const draftDone = draft ? draft.items.reduce((n, it) => n + (it.sets || 0), 0) : 0;
+  const draftTotal = draft
+    ? draft.items.reduce((n, it) => n + Math.max(it.targetSets || 0, it.sets || 0), 0)
+    : 0;
+  const openDraft = (finishNow: boolean) => {
+    if (!draft || !draftDay || !program) return;
+    const day = draft.dayTitle || draftDay.title;
+    navigate(`/workout?program=${program.id}&week=${draft.week || week}&day=${encodeURIComponent(day)}${finishNow ? '&finish=1' : ''}`);
+  };
 
   const startWorkout = (resume: boolean, day: ProgramDay | null = next) => {
     if (!phase || !day) return;
@@ -823,10 +847,33 @@ export function CoachPage() {
 
   const startBlock = (() => {
     if (plan.kind === 'nocheckin') return null;
+    // Карточка продолжения незаконченной тренировки: время, подходы и три действия.
+    const draftCard = hasDraft && draft && draftDay ? (
+      <div
+        className="mt-2 rounded-2xl border p-3"
+        style={{ borderColor: 'var(--p-outline)', background: 'var(--p-labels)', color: 'var(--p-labels-text)' }}
+      >
+        <Line bold size={15}>Тренировка не закончена</Line>
+        <Line secondary size={12}>
+          {draft.dayTitle ? `${draft.dayTitle} · ` : ''}{draftClock} · {draftDone} из {draftTotal} подходов
+        </Line>
+        <Btn onClick={() => openDraft(false)}>
+          {`Продолжить (${draftClock}, ${draftDone} из ${draftTotal} подходов)`}
+        </Btn>
+        <Btn onClick={() => openDraft(true)}>Завершить и сохранить</Btn>
+        <button
+          onClick={() => setDraftDelete(true)}
+          className="w-full mt-2 rounded-xl border font-semibold text-[14px] px-4 py-3 active:opacity-80"
+          style={{ background: 'transparent', borderColor: 'var(--p-outline)', color: 'var(--color-text-secondary)' }}
+        >
+          Удалить
+        </button>
+      </div>
+    ) : null;
     return (
       <>
         <Section title="План на сегодня" />
-        {hasDraft && <Line secondary>Тренировка не закончена. Продолжим с того же места — или начнём заново.</Line>}
+        {draftCard}
 
         {plan.kind === 'checkpoint' ? (
           <>
@@ -836,7 +883,6 @@ export function CoachPage() {
             <Line secondary size={12}>
               Минут пять: объёмы, тест силы и самочувствие. Веса подставлю из твоих тренировок — только поправь.
             </Line>
-            {hasDraft && next && <Btn onClick={() => startWorkout(true)}>Продолжить тренировку</Btn>}
             {hasDraft && dayPicker}
           </>
         ) : plan.kind === 'rest' ? (
@@ -845,7 +891,7 @@ export function CoachPage() {
             {plan.restLine && <Line secondary>{plan.restLine}</Line>}
             {next && (
               <>
-                <Btn onClick={() => (pickedDay ? pickDay(pickedDay) : startWorkout(hasDraft))}>{hasDraft ? 'Продолжить тренировку' : 'Тренироваться сверх плана'}</Btn>
+                <Btn onClick={() => (pickedDay ? pickDay(pickedDay) : startWorkout(hasDraft))}>Тренироваться сверх плана</Btn>
                 <Line secondary size={12}>Если есть силы — тренер зачтёт дополнительную тренировку и учтёт её в объёме.</Line>
                 {dayPicker}
               </>
@@ -854,10 +900,9 @@ export function CoachPage() {
         ) : (
           <>
             {plan.canStart && next && (
-              <>
-                <Btn onClick={() => (pickedDay ? pickDay(pickedDay) : startWorkout(hasDraft))}>{hasDraft ? 'Продолжить тренировку' : 'Начать тренировку'}</Btn>
-                {hasDraft && <Btn onClick={() => startWorkout(false)}>Начать заново</Btn>}
-              </>
+              <Btn onClick={() => (hasDraft ? setDayConfirm(pickedDay ?? next) : (pickedDay ? pickDay(pickedDay) : startWorkout(false)))}>
+                {hasDraft ? 'Начать заново' : 'Начать тренировку'}
+              </Btn>
             )}
             {next && cycleOrder.length > 0 && (
               <Line secondary>День {cyclePos} из {cycleOrder.length}</Line>
@@ -1518,6 +1563,25 @@ export function CoachPage() {
                 }}
                 className="flex-1 rounded-xl border font-semibold py-3"
                 style={{ background: 'var(--p-circle)', borderColor: 'var(--p-circle)', color: 'var(--p-on-circle)' }}>Начать</button>
+            </div>
+          </Modal>
+        )}
+
+        {draftDelete && draft && (
+          <Modal title="Удалить тренировку?" onClose={() => setDraftDelete(false)}>
+            <Line>Незаконченная тренировка и её подходы будут удалены.</Line>
+            <div className="flex gap-2 mt-4">
+              <button onClick={() => setDraftDelete(false)}
+                className="flex-1 rounded-xl border font-semibold py-3"
+                style={{ borderColor: 'var(--p-outline)', color: 'var(--p-labels-text)' }}>Отмена</button>
+              <button
+                onClick={() => {
+                  coach.removeSession(draft.id);
+                  setDraftDelete(false);
+                  setToast('Незаконченная тренировка удалена');
+                }}
+                className="flex-1 rounded-xl border font-semibold py-3"
+                style={{ background: 'var(--p-circle)', borderColor: 'var(--p-circle)', color: 'var(--p-on-circle)' }}>Удалить</button>
             </div>
           </Modal>
         )}

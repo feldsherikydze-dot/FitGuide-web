@@ -24,6 +24,10 @@ import { movementArtId } from '../core/movement';
 import { buildExerciseIndex, pluralExercises } from '../core/exerciseIndex';
 import { useExercises } from '../hooks/useExercises';
 import {
+  clampNum, cleanNumInput, formatNumInput, parseNumInput, type NumKind,
+  MAX_GRADE_PCT, MAX_REPS, MAX_RESISTANCE, MAX_SETS, MAX_SPEED_KMH, MAX_WEIGHT_KG,
+} from '../core/numInput';
+import {
   REDFLAGS_ADVICE_BODY, REDFLAGS_ADVICE_TITLE, REDFLAGS_BODY, REDFLAGS_TITLE,
   markRedFlags, redFlagsAnswer,
 } from '../core/redFlags';
@@ -145,44 +149,34 @@ function useKeyboardInset(): number {
  * показывается черновик строкой; в состояние уходит разобранное число,
  * а пустое поле не подменяется нулём. На blur — нормализация и границы.
  */
-function NumberInput({ value, onChange, min = 0, max, integer = false, className }: {
+function NumberInput({ value, onChange, min = 0, max, integer = false, step, className }: {
   value: number;
   onChange: (n: number) => void;
   min?: number;
   max?: number;
   integer?: boolean;
+  /** Шаг округления при сохранении (вес — 0.5 кг). */
+  step?: number;
   className?: string;
 }) {
-  const [draft, setDraft] = useState(() => String(value));
+  const kind: NumKind = integer ? 'int' : 'decimal';
+  const [draft, setDraft] = useState(() => formatNumInput(value, kind));
   const [focused, setFocused] = useState(false);
 
   useEffect(() => {
-    if (!focused) setDraft(String(value));
-  }, [value, focused]);
+    if (!focused) setDraft(formatNumInput(value, kind));
+  }, [value, focused, kind]);
 
-  const clamp = (n: number) => Math.max(min, max === undefined ? n : Math.min(max, n));
-  const parse = (raw: string) => integer
-    ? parseInt(raw, 10)
-    : parseFloat(raw.replace(',', '.'));
-  const commit = (raw: string) => {
-    const n = parse(raw);
-    if (Number.isFinite(n)) onChange(clamp(n));
+  /** Разобрать, округлить по шагу и загнать в границы; null — число ещё не готово. */
+  const normalize = (raw: string): number | null => {
+    const n = parseNumInput(raw, kind);
+    if (!Number.isFinite(n)) return null;
+    const snapped = step ? Math.round(n / step) * step : n;
+    return clampNum(snapped, min, max);
   };
-
-  /** Чистим ввод: только цифры (и разделитель), без ведущих нулей и лишних точек. */
-  const clean = (raw: string) => {
-    let s = raw.replace(integer ? /[^0-9]/g : /[^0-9.,]/g, '');
-    // «05» → «5», «00.5» → «0.5», «000» → «0».
-    s = s.replace(/^0+(?=\d)/, '');
-    if (!integer) {
-      const i = s.search(/[.,]/);
-      if (i >= 0) {
-        s = s.slice(0, i + 1) + s.slice(i + 1).replace(/[.,]/g, '');
-      }
-      // Начали с разделителя — показываем «0,»: иначе дробь выглядит как «,5».
-      if (/^[.,]/.test(s)) s = '0' + s;
-    }
-    return s;
+  const commit = (raw: string) => {
+    const n = normalize(raw);
+    if (n !== null) onChange(n);
   };
 
   return (
@@ -194,16 +188,16 @@ function NumberInput({ value, onChange, min = 0, max, integer = false, className
       autoCorrect="off"
       autoCapitalize="off"
       spellCheck={false}
-      value={focused ? draft : String(value)}
+      value={focused ? draft : formatNumInput(value, kind)}
       onFocus={() => {
         setFocused(true);
-        setDraft(String(value));
+        setDraft(formatNumInput(value, kind));
       }}
       onChange={e => {
-        const raw = clean(e.target.value);
+        const raw = cleanNumInput(e.target.value, kind);
         setDraft(raw);
-        if (raw === '' || raw === '.' || raw === ',') return;
-        if (!integer && (raw.endsWith('.') || raw.endsWith(','))) return;
+        // Пустое и недописанное («-», «7,») в состояние не уходит: не 0.
+        if (raw === '' || raw === '-' || raw.endsWith('.') || raw.endsWith(',')) return;
         commit(raw);
       }}
       onKeyDown={e => {
@@ -216,14 +210,14 @@ function NumberInput({ value, onChange, min = 0, max, integer = false, className
       }}
       onBlur={() => {
         setFocused(false);
-        const raw = draft.trim();
-        if (raw === '' || raw === '.' || raw === ',') {
-          setDraft(String(value));
+        const n = normalize(draft);
+        if (n === null) {
+          // Пустое или недописанное поле возвращается к последнему значению, а не к 0.
+          setDraft(formatNumInput(value, kind));
           return;
         }
-        commit(raw);
-        const n = parse(raw);
-        setDraft(Number.isFinite(n) ? String(clamp(n)) : String(value));
+        onChange(n);
+        setDraft(formatNumInput(n, kind));
       }}
       className={className}
     />
@@ -321,6 +315,9 @@ export function WorkoutPage() {
   const [restKind, setRestKind] = useState<'set' | 'ex'>('set');
   const [awaitingFeel, setAwaitingFeel] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
+  // «Завершить и сохранить» из карточки продолжения: ?finish=1 открывает итог.
+  const finishFromUrl = searchParams.get('finish') === '1';
+  const [finishPending, setFinishPending] = useState(finishFromUrl);
   const [exitOpen, setExitOpen] = useState(false);
   const [sessionFeel, setSessionFeel] = useState<1 | 2 | 3 | null>(null);
   const [hintOpen, setHintOpen] = useState(false);
@@ -413,6 +410,16 @@ export function WorkoutPage() {
     setSession(created);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [programId, week, dayTitle, program?.id, day?.title, exercisesLoading]);
+
+  // «Завершить и сохранить» с главной: черновик поднялся — открываем итог,
+  // как будто подошли к концу тренировки (Сохранить / Не сохранять внутри).
+  useEffect(() => {
+    if (!finishPending) return;
+    if (session && session.durationSec == null) {
+      setFinishPending(false);
+      setFinishOpen(true);
+    }
+  }, [finishPending, session]);
 
   // ------------------------------------------------------------ тикеры
   useEffect(() => {
@@ -1119,7 +1126,7 @@ export function WorkoutPage() {
         >
           <label className="fg-wk-field">
             <NumberInput
-              integer min={1} max={20}
+              integer min={1} max={MAX_SETS}
               value={targetSets}
               onChange={v => patchItem({ targetSets: v })}
               className="fg-wk-input text-center fg-tnum text-[18px]"
@@ -1129,7 +1136,7 @@ export function WorkoutPage() {
           {!staticTime && (
           <label className="fg-wk-field">
             <NumberInput
-              integer min={cardio ? 1 : 0} max={cardio ? 120 : undefined}
+              integer min={1} max={MAX_REPS}
               value={cardio ? Math.max(1, Math.round(workTotal / 60)) : curItem.reps}
               onChange={v => {
                 if (!cardio) {
@@ -1150,7 +1157,7 @@ export function WorkoutPage() {
           {speedMode && (
           <label className="fg-wk-field">
             <NumberInput
-              min={0}
+              min={0} max={MAX_SPEED_KMH}
               value={curItem.speedKmh || 0}
               onChange={v => patchItem({ speedKmh: v })}
               className="fg-wk-input text-center fg-tnum text-[18px]"
@@ -1161,7 +1168,7 @@ export function WorkoutPage() {
           {gradeMode && (
           <label className="fg-wk-field">
             <NumberInput
-              min={0} max={20}
+              min={0} max={MAX_GRADE_PCT}
               value={curItem.gradePct || 0}
               onChange={v => patchItem({ gradePct: v })}
               className="fg-wk-input text-center fg-tnum text-[18px]"
@@ -1172,7 +1179,7 @@ export function WorkoutPage() {
           {resistMode && (
           <label className="fg-wk-field">
             <NumberInput
-              integer min={0} max={10}
+              integer min={0} max={MAX_RESISTANCE}
               value={curItem.resistance || 0}
               onChange={v => patchItem({ resistance: v })}
               className="fg-wk-input text-center fg-tnum text-[18px]"
@@ -1183,7 +1190,7 @@ export function WorkoutPage() {
           {!cardio && (
           <label className="fg-wk-field">
             <NumberInput
-              min={0}
+              min={0} max={MAX_WEIGHT_KG} step={0.5}
               value={curItem.weightKg}
               onChange={v => patchItem({ weightKg: v })}
               className="fg-wk-input text-center fg-tnum text-[18px]"
