@@ -225,6 +225,27 @@ img, svg, video, canvas {
   box-shadow: 0 0 0 1px var(--p-outline);
 }
 
+/* Поля в модалках тренировки: без рамки фокуса браузера и без смены обводки.
+   Иначе в тёмной теме при фокусе вокруг поля появляется светлая рамка. */
+.fg-wk-modal-input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--p-outline);
+  background: var(--p-labels);
+  color: var(--color-text-main);
+  font-size: 15px;
+  outline: none;
+  box-shadow: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.fg-wk-modal-input:focus {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--p-outline);
+}
+
 /* Главное действие экрана — акцент палитры (A), как accentButton() в WorkoutActivity. */
 .fg-wk-main {
   height: 52px;

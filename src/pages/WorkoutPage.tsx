@@ -1235,14 +1235,17 @@ export function WorkoutPage() {
           </div>
         )}
 
-        {/* Отдых */}
+        {/* Отдых. Цифры — кнопка (как tvWkTimer в APK): тап открывает «Свой
+            отдых». Без выделения текста: на iPhone долгое нажатие иначе
+            показывает системное меню «Найти в Google». */}
         {restEnd !== null && (
-          <div className="mt-4 flex flex-col items-center">
+          <div className="mt-4 flex flex-col items-center fg-no-select">
             <div className="text-[14px]" style={{ color: 'var(--color-text-secondary)' }}>Отдых</div>
-            <div className="text-[56px] font-bold fg-tnum leading-none my-1"
+            <button type="button" onClick={changeRest} aria-label="Изменить время отдыха"
+              className="text-[56px] font-bold fg-tnum leading-none my-1 bg-transparent border-0 p-0 focus:outline-none"
               style={{ color: 'var(--p-labels-text)' }}>
               {fmt(restLeft)}
-            </div>
+            </button>
             <div className="fg-wk-bar w-full mt-1" role="progressbar" aria-valuemin={0} aria-valuemax={100}
               aria-valuenow={Math.round(restFrac * 100)}>
               <i style={{ width: `${Math.round(restFrac * 100)}%` }} />
@@ -1467,10 +1470,8 @@ export function WorkoutPage() {
               План: {timeMode ? workLabel(workTotal) : curItem.reps} · подход {doneSets + 1} из {targetSets}
             </div>
             <input
-              autoFocus
               value={repsValue}
               onChange={e => setRepsValue(e.target.value.replace(/[^0-9]/g, ''))}
-              onFocus={e => e.currentTarget.select()}
               onKeyDown={e => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
@@ -1479,10 +1480,11 @@ export function WorkoutPage() {
               }}
               inputMode="numeric"
               enterKeyHint="done"
-              pattern="[0-9]*"
               autoComplete="off"
-              className="w-full px-3 py-3 rounded-xl border text-[15px]"
-              style={{ background: 'var(--p-labels)', borderColor: 'var(--p-outline)', color: 'var(--color-text-main)' }}
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              className="fg-wk-modal-input"
             />
             <div className="flex gap-2 mt-4">
               <button type="button" onClick={() => setRepsOpen(false)} className="fg-wk-outline flex-1">Отмена</button>
@@ -1532,10 +1534,8 @@ export function WorkoutPage() {
             </h3>
             <div className="text-[13px] font-bold mb-1" style={{ color: 'var(--color-text-secondary)' }}>Секунды</div>
             <input
-              autoFocus
               value={restEditValue}
               onChange={e => setRestEditValue(e.target.value.replace(/[^0-9]/g, ''))}
-              onFocus={e => e.currentTarget.select()}
               onKeyDown={e => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
@@ -1544,10 +1544,11 @@ export function WorkoutPage() {
               }}
               inputMode="numeric"
               enterKeyHint="done"
-              pattern="[0-9]*"
               autoComplete="off"
-              className="w-full px-3 py-3 rounded-xl border text-[15px]"
-              style={{ background: 'var(--p-labels)', borderColor: 'var(--p-outline)', color: 'var(--color-text-main)' }}
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              className="fg-wk-modal-input"
             />
             <div className="flex gap-2 mt-4">
               <button type="button" onClick={() => setRestEditOpen(false)} className="fg-wk-outline flex-1">Отмена</button>
