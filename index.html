@@ -22,6 +22,13 @@
     <meta name="msapplication-TileImage" content="icon-192.png" />
     <meta name="msapplication-TileColor" content="#0D0F11" />
 
+    <!-- Заставка до запуска React (#bootSplash): картинка загрузочного экрана
+         рисуется с первой отрисовки HTML, ещё до загрузки JS-бандла. В PWA
+         браузерная заставка с ярлыком сменяется сразу картинкой дня. -->
+    <style>
+      #bootSplash { position: fixed; inset: 0; z-index: 60; background: #000; overflow: hidden; }
+    </style>
+
     <!-- Тема до первой отрисовки: в PWA-окне верхняя/нижняя полосы не должны мигать белым.
          Дефолт Android 1.18 — тёмная тема (SplashActivity: theme=dark при первом запуске). -->
     <script>
@@ -53,6 +60,70 @@
     </script>
   </head>
   <body>
+    <!-- Заставка до React: та же картинка, что выберет SplashPage (свои фото >
+         фиксированная > картинка дня; crop/smear). React убирает подложку,
+         когда его слой с этой же картинкой готов. -->
+    <div id="bootSplash" aria-hidden="true"></div>
+    <script>
+      (function () {
+        var boot = document.getElementById('bootSplash');
+        function drop() {
+          if (boot && boot.parentNode) boot.parentNode.removeChild(boot);
+        }
+        try {
+          var LS = window.localStorage;
+          if (LS.getItem('fitguide_web_splash_enabled') === 'false') { drop(); return; }
+          var src = '';
+          var my = null;
+          try { my = JSON.parse(LS.getItem('fitguide_web_splash_my_bgs') || '[]'); } catch (e) {}
+          if (my && my.length) {
+            var doy = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86400000);
+            src = my[doy % my.length] || '';
+          }
+          if (!src) {
+            var fixed = parseInt(LS.getItem('fitguide_web_splash_bg_fixed') || '', 10);
+            var idx = 0;
+            if (fixed >= 1 && fixed <= 5) {
+              idx = fixed;
+            } else {
+              var dayKey = new Date().toDateString();
+              var stored = null;
+              try { stored = JSON.parse(LS.getItem('fitguide_web_splash_bg') || 'null'); } catch (e) {}
+              if (stored && stored.day === dayKey && stored.index >= 1 && stored.index <= 5) {
+                idx = stored.index;
+              } else {
+                idx = Math.floor(Math.random() * 5) + 1;
+                try { LS.setItem('fitguide_web_splash_bg', JSON.stringify({ day: dayKey, index: idx })); } catch (e) {}
+              }
+            }
+            src = new URL('splash/splash_' + idx + '.jpg', document.baseURI).href;
+          }
+          if (!src || !boot) { drop(); return; }
+          var smear = (LS.getItem('fitguide_web_splash_bg_mode') || 'crop') === 'smear';
+          var bgUrl = 'url("' + src + '")';
+          function layer(size, blur) {
+            var d = document.createElement('div');
+            d.style.position = 'absolute';
+            d.style.inset = '0';
+            d.style.backgroundImage = bgUrl;
+            d.style.backgroundSize = size;
+            d.style.backgroundPosition = 'center';
+            d.style.backgroundRepeat = 'no-repeat';
+            if (blur) { d.style.filter = 'blur(40px)'; d.style.opacity = '0.3'; }
+            return d;
+          }
+          if (smear) {
+            boot.appendChild(layer('cover', true));
+            boot.appendChild(layer('contain', false));
+          } else {
+            boot.appendChild(layer('cover', false));
+          }
+          window.__bootSplashSrc = src;
+          // Страховка: если приложение не поднялось — не держим картинку вечно.
+          setTimeout(drop, 10000);
+        } catch (e) { drop(); }
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

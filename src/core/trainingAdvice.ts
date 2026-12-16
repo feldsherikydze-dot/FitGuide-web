@@ -109,10 +109,11 @@ function volumeAction(sets: number): string {
   return '3 упражнения по 3–4 подхода, прибавку растяни на 2–3 недели.';
 }
 
-function factWeekly(report: Report, group: string, days: number): number {
+/** Подходов в неделю: подходы делим на число недель периода (avgWeeks). */
+function factWeekly(report: Report, group: string, avgWeeks: number): number {
   const ms = report.byMuscle.get(group);
   if (!ms) return 0;
-  return Math.round((ms.sets * 7) / Math.max(1, days));
+  return Math.round(ms.sets / Math.max(0.01, avgWeeks));
 }
 
 /**
@@ -182,7 +183,8 @@ function addVolumeFindings(
  * @param volumeRows объём по мышцам (для случая без плана)
  * @param planVolume недельный план активной программы: Map или массив пар
  * @param planDaysWeek плановых тренировок в неделю (0 — неизвестно)
- * @param days       выбранный диапазон
+ * @param days       выбранный диапазон (дней — для подписей и порогов)
+ * @param avgWeeks   недель для приведения объёма к недельному (не задано — days/7)
  */
 export function buildAdvice(
   report: Report | null,
@@ -190,6 +192,7 @@ export function buildAdvice(
   planVolume: Iterable<[string, number]> | null | undefined,
   planDaysWeek: number,
   days: number,
+  avgWeeksOpt?: number,
 ): Advice {
   const out: Advice = { verdict: '', noDeviations: false, deviations: [], recommendations: [] };
   if (!report) {
@@ -204,6 +207,8 @@ export function buildAdvice(
 
   const span = Math.max(1, days);
   const weeks = Math.max(1, span / 7);
+  // Неделя — как есть (1), месяц — дни/7, всё время — недели с тренировками.
+  const avgWeeks = avgWeeksOpt && avgWeeksOpt > 0 ? avgWeeksOpt : span / 7;
   const timedPct = report.sets > 0
     ? Math.round((100 * (report.timedSets || 0)) / report.sets) : 0;
   const timeEnough = timedPct >= 40 && (report.timedSets || 0) >= 3;
@@ -269,7 +274,7 @@ export function buildAdvice(
     for (const [group, plannedRaw] of planEntries) {
       const planned = plannedRaw || 0;
       if (planned <= 0) continue;
-      const fact = factWeekly(report, group, span);
+      const fact = factWeekly(report, group, avgWeeks);
       const underNeed = Math.max(2, Math.round(planned * 0.25));
       const overNeed = Math.max(3, Math.round(planned * 0.4));
       if (fact - planned <= -underNeed) {
@@ -483,7 +488,7 @@ export function buildAdvice(
   }
 
   out.noDeviations = out.deviations.length === 0;
-  out.verdict = buildVerdict(report, planEntries, volumeRows, span, timedPct, timeEnough);
+  out.verdict = buildVerdict(report, planEntries, volumeRows, span, timedPct, timeEnough, avgWeeks);
   return out;
 }
 
@@ -508,6 +513,7 @@ function buildVerdict(
   span: number,
   timedPct: number,
   timeEnough: boolean,
+  avgWeeks: number,
 ): string {
   let s = `${r.workouts} ${workoutWord(r.workouts)} за ${span} ${daysWord(span)} · `
     + `${r.sets} ${setWord(r.sets)}`;
@@ -522,7 +528,7 @@ function buildVerdict(
     for (const [group, plannedRaw] of planEntries) {
       const planned = plannedRaw || 0;
       if (planned <= 0) continue;
-      const fact = factWeekly(r, group, span);
+      const fact = factWeekly(r, group, avgWeeks);
       if (fact - planned <= -Math.max(2, Math.round(planned * 0.25))) under.push(group);
     }
     if (under.length) {

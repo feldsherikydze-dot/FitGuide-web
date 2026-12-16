@@ -465,6 +465,7 @@ img, svg, video, canvas {
    Поднимаем только мелкие поля; крупные (18px в экране тренировки) не трогаем. */
 @media (hover: none) and (pointer: coarse) {
   .fg-input,
+  .fg-wk-modal-input,
   input.text-\[13px\], input.text-\[14px\], input.text-\[15px\], input.text-sm,
   select.text-\[13px\], select.text-\[14px\], select.text-\[15px\], select.text-sm,
   textarea.text-\[13px\], textarea.text-\[14px\], textarea.text-\[15px\], textarea.text-sm,

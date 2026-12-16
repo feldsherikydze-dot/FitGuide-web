@@ -278,6 +278,8 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
 
   // Состояние
   const [loaded, setLoaded] = useState(false);
+  // Картинка фона декодирована и готова к показу (Android: showBackground → revealBackground).
+  const [bgReady, setBgReady] = useState(false);
   const [progress, setProgress] = useState(0);
   const [runnerPos, setRunnerPos] = useState(0);
   const [bgIndex, setBgIndex] = useState(1);
@@ -306,6 +308,44 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
     if (isOwn) return mySplashBgs[idx] || '';
     return `${import.meta.env.BASE_URL}splash/splash_${idx}.jpg`;
   }, [bgIndex, mySplashBgs]);
+
+  // Подложка из index.html (#bootSplash): картинка заставки рисуется браузером
+  // ещё до запуска React — в PWA вместо экрана с ярлыком сразу видна картинка дня.
+  const bootSrcRef = useRef<string>(
+    typeof window !== 'undefined' ? ((window as any).__bootSplashSrc as string) || '' : '',
+  );
+  const hadBootSplashRef = useRef<boolean>(!!bootSrcRef.current);
+  // Сравниваем абсолютные адреса: в index.html картинка задана через new URL,
+  // а в React путь относительный (base './').
+  const absUrl = (u: string): string => {
+    try { return new URL(u, document.baseURI).href; } catch { return u; }
+  };
+  const sameAsBoot = !!bootSrcRef.current && absUrl(bgSrc) === bootSrcRef.current;
+
+  // --- Фон проявляется сразу, как только картинка декодирована (как Android
+  //     revealBackground: alpha 0→1 за 1600 мс), а не после полосы загрузки:
+  //     раньше первые 900 мс экран был чёрным. ---
+  useEffect(() => {
+    if (!bgSrc) return;
+    let cancelled = false;
+    const done = () => {
+      if (cancelled) return;
+      setBgReady(true);
+      // Подложка показывает ту же картинку — React-слой уже с ней, убираем
+      // подложку: смена кадра незаметна.
+      if (sameAsBoot) {
+        const boot = document.getElementById('bootSplash');
+        if (boot) boot.remove();
+      }
+    };
+    setBgReady(false);
+    const img = new Image();
+    img.onload = done;
+    img.onerror = done;
+    img.src = bgSrc;
+    if (img.complete && img.naturalWidth > 0) done();
+    return () => { cancelled = true; };
+  }, [bgSrc]);
 
   // Цвета
   const circleColor = slotColor('circleIcons');
@@ -438,6 +478,8 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
   const handleStart = () => {
     if (started) return;
     setStarted(true);
+    const boot = document.getElementById('bootSplash');
+    if (boot) boot.remove();
     const root = document.getElementById('rootSplash');
     if (root) {
       root.style.transition = 'opacity 400ms ease-out';
@@ -459,8 +501,11 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
       backgroundSize: smearMode ? 'contain' : 'cover',
       backgroundPosition: 'center',
       backgroundRepeat: 'no-repeat',
-      opacity: loaded || isOwn ? 1 : 0,
-      transition: 'opacity 1600ms ease-out',
+      opacity: bgReady || isOwn ? 1 : 0,
+      // Подложка #bootSplash уже показала эту же картинку — слой встаёт сразу.
+      transition: hadBootSplashRef.current && sameAsBoot
+        ? 'none'
+        : 'opacity 1600ms ease-out',
     };
 
     // Обычный режим (centerCrop): один слой на весь экран.

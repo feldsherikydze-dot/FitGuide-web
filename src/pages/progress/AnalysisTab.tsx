@@ -18,6 +18,7 @@ import {
 } from './common';
 import { normalizeExerciseKey } from '../../core/exercises';
 import { buildAdvice } from '../../core/trainingAdvice';
+import { STATUS_COLORS, type PeriodRange } from '../../core/volume';
 
 const PERIOD_DAYS = [7, 30, 90];
 
@@ -76,7 +77,7 @@ function hrWithZone(hr: number, age: number): string {
   return `${v} уд/мин · выше жёсткой (от ${z4})`;
 }
 
-export function AnalysisTab({ digest = false, days }: { digest?: boolean; days?: number } = {}) {
+export function AnalysisTab({ digest = false, range }: { digest?: boolean; range?: PeriodRange } = {}) {
   const coach = useCoachStore();
   const { sessions: allSessions } = coach;
   const { entries } = useJournalStore();
@@ -97,17 +98,21 @@ export function AnalysisTab({ digest = false, days }: { digest?: boolean; days?:
   const { exercises, muscleGroups, groupNameById, byName } = useExercises();
   const picker = usePicker();
   const [periodDays, setPeriodDays] = useState(30);
-  // Встроенный анализ в «Дневнике» живёт по диапазону объёма: отдельные чипы
-  // периода не нужны, а цифры должны совпадать с карточкой объёма.
-  const activeDays = digest && days ? days : periodDays;
+  // Встроенный анализ в «Дневнике» живёт по периоду объёма (неделя / месяц /
+  // всё время): отдельные чипы не нужны, а цифры должны совпадать с карточкой.
+  const now = Date.now();
+  const activeDays = digest && range ? range.days : periodDays;
   const [toast, setToast] = useState<string | null>(null);
   // Свёрнутость разделов — как в Android (AnalysisFragment.applySectionState).
   const [exCollapsed, setExCollapsed] = useState(false);
   const [tipsCollapsed, setTipsCollapsed] = useState(false);
 
-  const now = Date.now();
-  const fromMs = now - activeDays * 24 * 3600 * 1000;
-  const toMs = now;
+  const fromMs = digest && range ? range.fromMs : now - activeDays * 24 * 3600 * 1000;
+  const toMs = digest && range ? range.toMs : now;
+  // Недель для приведения объёма к недельному: как в карточке объёма.
+  const avgWeeks = digest && range
+    ? range.weeks
+    : activeDays / 7;
 
   // Имя упражнения → мышечная группа: объём считается по группе, а не по
   // отдельному упражнению (4 упражнения на грудь по 4 подхода — это 16, норма).
@@ -177,7 +182,8 @@ export function AnalysisTab({ digest = false, days }: { digest?: boolean; days?:
   const planDeviations = useMemo(() => {
     if (!digest || !plan) return [] as string[];
     const planMap = new Map(plan.rep.groupVolume);
-    const fact = (g: string) => Math.round(report.byMuscle.get(g)?.setsPerWeek ?? 0);
+    // Та же формула, что в карточке объёма и в buildAdvice: подходы / недели.
+    const fact = (g: string) => Math.round((report.byMuscle.get(g)?.sets ?? 0) / Math.max(0.01, avgWeeks));
     const groups = [...planMap.keys()].filter(g => (planMap.get(g) || 0) > 0);
     const out: string[] = [];
     groups
@@ -191,7 +197,7 @@ export function AnalysisTab({ digest = false, days }: { digest?: boolean; days?:
       .slice(0, 2)
       .forEach(g => out.push(`${g}: ${fact(g)} из ${planMap.get(g)} — больше плана, следите за восстановлением.`));
     return out;
-  }, [digest, plan, report]);
+  }, [digest, plan, report, avgWeeks]);
 
   const heart = useMemo(() => heartFacts(sessions || [], fromMs, toMs), [sessions, fromMs, toMs]);
 
@@ -199,8 +205,8 @@ export function AnalysisTab({ digest = false, days }: { digest?: boolean; days?:
   // и «Отклонения». Один источник и один порядок: вывод → отклонения → что делать.
   const advice = useMemo(
     () => buildAdvice(report, null, plan ? plan.rep.groupVolume : null,
-      program?.daysPerWeek ?? 0, activeDays),
-    [report, plan, program, activeDays],
+      program?.daysPerWeek ?? 0, activeDays, avgWeeks),
+    [report, plan, program, activeDays, avgWeeks],
   );
 
   const sharePct = report.totalDurationSec > 0 ? Math.round(report.workSharePct) : 0;
@@ -582,13 +588,13 @@ export function AnalysisTab({ digest = false, days }: { digest?: boolean; days?:
               </div>
               <div className="mt-1 space-y-1">
                 {advice.deviations.length === 0 ? (
-                  <div className="text-[13px] leading-snug" style={{ color: '#2FA84F' }}>
+                  <div className="text-[13px] leading-snug" style={{ color: STATUS_COLORS[2] }}>
                     • Отклонений нет — режим ровный.
                   </div>
                 ) : advice.deviations.map((d, i) => (
                   <div key={i} className="text-[13px] leading-snug" style={{
-                    color: d.severity === 2 ? '#DF4A45'
-                      : d.severity === 1 ? '#D89A1F' : 'var(--color-text-secondary)',
+                    color: d.severity === 2 ? STATUS_COLORS[3]
+                      : d.severity === 1 ? STATUS_COLORS[1] : 'var(--color-text-secondary)',
                   }}>
                     • {d.text}
                   </div>

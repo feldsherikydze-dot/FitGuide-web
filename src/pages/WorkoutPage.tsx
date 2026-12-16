@@ -124,6 +124,11 @@ function useKeyboardInset(): number {
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
+    // Android Chrome сам ужимает layout-viewport под клавиатуру (resizes-content).
+    // А во время анимации клавиатуры visual-viewport обгоняет window.innerHeight:
+    // разрыв на пару кадров давал «мерцание» — окно прыгало и возвращалось.
+    // На Android этот запас не нужен вовсе.
+    if (/Android/i.test(navigator.userAgent)) return;
     const update = () => {
       const hidden = window.innerHeight - (vv.offsetTop + vv.height);
       // Порог отсекает адресную строку и анимации, оставляя клавиатуру.
@@ -1023,7 +1028,7 @@ export function WorkoutPage() {
   };
 
   // ------------------------------------------------------------ рендер
-  if (!program || !day || !session || !curItem || !curSlot) {
+  if (!program || !day) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center gap-4">
         <h2 className="text-xl font-bold" style={{ color: 'var(--color-text-main)' }}>Тренировка не найдена</h2>
@@ -1032,6 +1037,12 @@ export function WorkoutPage() {
         </button>
       </div>
     );
+  }
+  if (!session || !curItem || !curSlot) {
+    // Сессию создаёт эффект уже после первого кадра (и он ждёт справочник
+    // упражнений). Без заглушки на миг мелькало «Тренировка не найдена» —
+    // поэтому здесь только фон экрана, без текста.
+    return <div className="min-h-screen" style={{ background: 'var(--color-bg)' }} />;
   }
 
   // Как OneRmStore.effective: только сохранённый 1ПМ, без оценки «на глаз».
@@ -1420,22 +1431,39 @@ export function WorkoutPage() {
         </div>
       )}
 
-      {/* ---------- Выход из тренировки ---------- */}
+      {/* ---------- Выход из тренировки ----------
+          Окно 1:1 как AlertDialog в Android (BaseActivity.tintDialog):
+          плашка B во всю ширину с радиусом 16, текст 14px 80%, кнопки
+          по содержимому у правого края: «Назад» — контур, «Завершить позже» —
+          заливка A, обе 52px, радиус 12, шрифт bold, зазор 8. */}
       {exitOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-6">
-          <div className="w-full max-w-md rounded-2xl p-5" style={{ background: 'var(--p-labels)' }}>
-            <p className="text-[15px] leading-snug mb-4" style={{ color: 'var(--color-text-main)' }}>
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center">
+          <div
+            className="w-full max-w-[496px] rounded-2xl"
+            style={{ background: 'var(--p-labels)', padding: '16px 0 4px' }}
+          >
+            <p
+              className="text-[14px] leading-snug px-6"
+              style={{ color: 'var(--p-on-labels)', opacity: 0.8 }}
+            >
               Выйти из тренировки? Прогресс сохранится — продолжишь с этого места.
             </p>
-            <div className="flex gap-2">
-              <button onClick={() => setExitOpen(false)} className="fg-wk-outline flex-1">Назад</button>
+            <div className="flex items-center justify-end gap-2 pl-6 pr-3 mt-0.5">
+              <button
+                onClick={() => setExitOpen(false)}
+                className="fg-wk-outline"
+                style={{ height: 52, minHeight: 52, padding: '0 16px', fontWeight: 700, whiteSpace: 'nowrap', flex: 'none' }}
+              >
+                Назад
+              </button>
               <button
                 onClick={() => {
                   setExitOpen(false);
                   setToast('Прогресс сохранён — продолжишь с этого места.');
                   window.setTimeout(() => navigate('/coach'), 1200);
                 }}
-                className="fg-wk-main flex-1">
+                className="fg-wk-main"
+                style={{ padding: '0 16px', whiteSpace: 'nowrap', flex: 'none' }}>
                 Завершить позже
               </button>
             </div>
@@ -1458,7 +1486,7 @@ export function WorkoutPage() {
       {repsOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 flex justify-center px-6"
           style={{
-            alignItems: kbInset > 0 ? 'flex-end' : 'center',
+            alignItems: 'center',
             paddingBottom: kbInset > 0 ? kbInset + 12 : 0,
           }}
           onClick={() => setRepsOpen(false)}>
@@ -1524,7 +1552,7 @@ export function WorkoutPage() {
       {restEditOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 flex justify-center px-6"
           style={{
-            alignItems: kbInset > 0 ? 'flex-end' : 'center',
+            alignItems: 'center',
             paddingBottom: kbInset > 0 ? kbInset + 12 : 0,
           }}
           onClick={() => setRestEditOpen(false)}>

@@ -90,7 +90,7 @@ export function LegendsPage() {
                 className="px-3 py-1.5 rounded-lg text-[13px] font-medium disabled:opacity-40"
                 style={{
                   background: active ? 'var(--p-circle)' : 'var(--p-labels)',
-                  color: active ? '#fff' : 'var(--color-text-main)',
+                  color: active ? 'var(--p-on-circle)' : 'var(--color-text-main)',
                   border: '1px solid var(--p-outline)',
                 }}
               >

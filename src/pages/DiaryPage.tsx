@@ -8,7 +8,10 @@ import { useCoachStore, useJournalStore, useProgramsStore } from '../core/store'
 import { useExercises } from '../hooks/useExercises';
 import { plural } from '../core/coach';
 import { getString, setString } from '../core/storage';
-import { computeVolume, statusColor, weekEntries } from '../core/volume';
+import {
+  computeVolume, statusColor, weekEntries, VOLUME_PERIODS, periodRange, entriesInRange, STATUS_COLORS,
+  type VolumePeriod, type PeriodRange,
+} from '../core/volume';
 import { buildReport, fmtDur } from '../core/workAnalysis';
 import { planLine } from '../core/journalPlan';
 import { workLabel } from '../core/cardio';
@@ -47,6 +50,10 @@ export function DiaryPage() {
   const initial: Tab = wanted === 'records' || wanted === 'one_rm' || wanted === 'body'
     ? wanted : 'calendar';
   const [tab, setTab] = useState<Tab>(initial);
+  // Месяц календаря общий для вкладки «Календарь» и «Записи»: «Месяц» в
+  // объёме — это тот месяц, что открыт в календаре.
+  const nowDate = new Date();
+  const [cursor, setCursor] = useState({ y: nowDate.getFullYear(), m: nowDate.getMonth() });
   const { sessions } = useCoachStore();
   const { entries } = useJournalStore();
 
@@ -103,8 +110,8 @@ export function DiaryPage() {
         <div className="max-w-3xl mx-auto w-full pt-4 pb-4">
           {tab === 'calendar' && (
             <div className="space-y-3">
-              <CalendarView />
-              <JournalView />
+              <CalendarView cursor={cursor} onCursor={setCursor} />
+              <JournalView cursor={cursor} />
             </div>
           )}
           {tab === 'records' && <RecordsTab />}
@@ -224,13 +231,18 @@ function minSec(sec: number): string {
 }
 
 
-function CalendarView() {
+function CalendarView({ cursor, onCursor }: {
+  cursor: { y: number; m: number };
+  onCursor: (c: { y: number; m: number }) => void;
+}) {
   const { entries } = useJournalStore();
   // Тренировки в дневнике — записи журнала, как CalendarFragment в APK:
   // ручные заметки без упражнений день не отмечают.
   const workouts = useMemo(() => entries.filter(e => (e.items || []).length > 0), [entries]);
   const now = new Date();
-  const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  // Прошедшие дни не открываются: в прошлое не вернуться, тренировку
+  // задним числом не запланировать.
+  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   // Тап по дню открывает планы/добавление тренировки; tick перерисовывает
   // отметки планов после изменений в диалоге.
   const [openDay, setOpenDay] = useState<string | null>(null);
@@ -333,12 +345,12 @@ function CalendarView() {
   return (
     <div className="bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)] p-4">
       <div className="flex items-center justify-between mb-4">
-        <button onClick={() => setCursor(c => (c.m === 0 ? { y: c.y - 1, m: 11 } : { y: c.y, m: c.m - 1 }))}
+        <button onClick={() => onCursor(cursor.m === 0 ? { y: cursor.y - 1, m: 11 } : { y: cursor.y, m: cursor.m - 1 })}
           className="p-2 rounded-lg hover:bg-black/5 text-[var(--p-labels-text)]">
           ←
         </button>
         <h2 className="font-semibold text-[var(--p-labels-text)]">{MONTHS[cursor.m]} {cursor.y}</h2>
-        <button onClick={() => setCursor(c => (c.m === 11 ? { y: c.y + 1, m: 0 } : { y: c.y, m: c.m + 1 }))}
+        <button onClick={() => onCursor(cursor.m === 11 ? { y: cursor.y + 1, m: 0 } : { y: cursor.y, m: cursor.m + 1 })}
           className="p-2 rounded-lg hover:bg-black/5 text-[var(--p-labels-text)]">
           →
         </button>
@@ -364,11 +376,14 @@ function CalendarView() {
           const overPlan = list.length > 0 && !hasPlan && !!courseRange
             && dateKey >= courseRange.min && dateKey <= courseRange.max;
           const isToday = d === now.getDate() && cursor.m === now.getMonth() && cursor.y === now.getFullYear();
+          const isPast = dateKey < todayKey;
           return (
             <button key={i} type="button"
-              onClick={() => setOpenDay(dateKey)}
+              onClick={isPast ? undefined : () => setOpenDay(dateKey)}
+              disabled={isPast}
               className={clsx(
-                'aspect-square rounded-lg flex flex-col items-center justify-center text-sm relative active:opacity-80',
+                'aspect-square rounded-lg flex flex-col items-center justify-center text-sm relative',
+                isPast ? 'cursor-default' : 'active:opacity-80',
                 list.length
                   ? 'bg-[var(--p-circle)]/20 text-[var(--p-outline)] font-semibold'
                   : hasPlan
@@ -431,22 +446,35 @@ function CalendarView() {
 
 // ---------------------------------------------------------------- записи
 
-function JournalView() {
+/** Подпись периода в заголовках карточек: «за неделю / за месяц / за всё время». */
+function periodPhrase(p: VolumePeriod): string {
+  return p === 'week' ? 'за неделю' : p === 'month' ? 'за месяц' : 'за всё время';
+}
+
+function JournalView({ cursor }: { cursor: { y: number; m: number } }) {
   const { entries, removeEntry } = useJournalStore();
   const { removeSession } = useCoachStore();
   const { exercises, muscleGroups } = useExercises();
   const [shareFor, setShareFor] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [pendingDelete, setPendingDelete] = useState<JournalEntry | null>(null);
-  // Один период на объём и выводы анализа: вторые чипы 7/30/90 не нужны.
-  const [volumeDays, setVolumeDays] = useState(() => {
-    const n = Number(getString('diary_volume_days', '7'));
-    return n === 30 || n === 90 ? n : 7;
+  // Один период на объём, «Под нагрузкой» и рекомендации: неделя (текущая),
+  // месяц (открытый в календаре) или всё время.
+  const [volumePeriod, setVolumePeriod] = useState<VolumePeriod>(() => {
+    const saved = getString('diary_volume_period', '');
+    if (saved === 'week' || saved === 'month' || saved === 'all') return saved;
+    // Старые 7/30/90 дней переносим на новый выбор.
+    const old = Number(getString('diary_volume_days', '7'));
+    return old === 30 ? 'month' : old === 90 ? 'all' : 'week';
   });
-  const pickVolumeDays = (d: number) => {
-    setVolumeDays(d);
-    setString('diary_volume_days', String(d));
+  const pickVolumePeriod = (p: VolumePeriod) => {
+    setVolumePeriod(p);
+    setString('diary_volume_period', p);
   };
+  const range = useMemo(
+    () => periodRange(volumePeriod, entries, cursor.y, cursor.m),
+    [volumePeriod, entries, cursor.y, cursor.m],
+  );
 
   const groupNames = useMemo(
     () => Object.fromEntries(muscleGroups.map(g => [g.id, g.name])),
@@ -500,11 +528,12 @@ function JournalView() {
 
   return (
     <div className="space-y-3">
-      <WeeklyVolumeCard days={volumeDays} onPickDays={pickVolumeDays} />
+      <WeeklyVolumeCard period={volumePeriod} range={range} cursor={cursor}
+        onPickPeriod={pickVolumePeriod} />
 
-      <UnderLoadCard days={volumeDays} />
+      <UnderLoadCard period={volumePeriod} range={range} />
 
-      <AnalysisBlock days={volumeDays} />
+      <AnalysisBlock period={volumePeriod} range={range} />
 
       {entries.length === 0 ? (
         <div className="text-center py-10 text-[var(--color-text-secondary)] bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)]">
@@ -716,10 +745,16 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 // ---------------------------------------------------------------- объём
 
-/** Недельный объём по мышечным группам из журнала (подходы за диапазон дней). */
-function WeeklyVolumeCard({ days, onPickDays }: {
-  days: number;
-  onPickDays: (d: number) => void;
+/**
+ * «Объём по мышцам» из журнала: неделя (текущая, как есть), месяц (открытый
+ * в календаре, среднее в неделю) или всё время (среднее по неделям с
+ * тренировками). Ориентиры 10–16 и т.д. — недельные, с ними сравнивается число.
+ */
+function WeeklyVolumeCard({ period, range, cursor, onPickPeriod }: {
+  period: VolumePeriod;
+  range: PeriodRange;
+  cursor: { y: number; m: number };
+  onPickPeriod: (p: VolumePeriod) => void;
 }) {
   const { entries } = useJournalStore();
   const { exercises, muscleGroups } = useExercises();
@@ -738,9 +773,16 @@ function WeeklyVolumeCard({ days, onPickDays }: {
   );
 
   const rows = useMemo(
-    () => computeVolume(weekEntries(entries, days), exercises, groupNames, days),
-    [entries, exercises, groupNames, days],
+    () => computeVolume(entriesInRange(entries, range.fromMs, range.toMs),
+      exercises, groupNames, range.weeks),
+    [entries, exercises, groupNames, range],
   );
+
+  const periodHint = period === 'week'
+    ? 'Текущая неделя, пн–вс'
+    : period === 'month'
+      ? `${MONTHS[cursor.m]} ${cursor.y} · среднее в неделю`
+      : 'Среднее в неделю по неделям с тренировками';
 
   const shareReport = async (png: boolean) => {
     setReportOpen(false);
@@ -761,29 +803,34 @@ function WeeklyVolumeCard({ days, onPickDays }: {
     <div className="bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)] p-4">
       <button onClick={toggle} className="w-full flex items-center justify-between text-left">
         <span className="text-[14px] font-semibold" style={{ color: 'var(--color-text-main)' }}>
-          Объём по мышцам за {days} дней
+          Объём по мышцам · {periodPhrase(period)}
         </span>
         <span className="text-[16px] leading-none" style={{ color: 'var(--color-text-secondary)' }}>
           {open ? '▾' : '▸'}
         </span>
       </button>
       {open && (
-        <div className="mt-1 flex gap-1.5">
-          {[7, 30, 90].map(d => (
-            <button key={d} onClick={() => onPickDays(d)}
-              className={clsx('px-3 py-1 rounded-full text-[12px] border transition-colors',
-                days === d
-                  ? 'bg-[var(--p-circle)] text-[var(--p-on-circle)] border-transparent'
-                  : 'border-[var(--p-outline)] text-[var(--color-text-secondary)]')}>
-              {d} дней
-            </button>
-          ))}
-        </div>
+        <>
+          <div className="mt-1 flex gap-1.5">
+            {VOLUME_PERIODS.map(p => (
+              <button key={p.key} onClick={() => onPickPeriod(p.key)}
+                className={clsx('px-3 py-1 rounded-full text-[12px] border transition-colors',
+                  period === p.key
+                    ? 'bg-[var(--p-circle)] text-[var(--p-on-circle)] border-transparent'
+                    : 'border-[var(--p-outline)] text-[var(--color-text-secondary)]')}>
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <div className="mt-1 text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
+            {periodHint}
+          </div>
+        </>
       )}
       {open && (<>
       {rows.length === 0 ? (
         <div className="mt-1 text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
-          Пока нет тренировок за последние {days} дней.
+          Пока нет тренировок {periodPhrase(period)}.
         </div>
       ) : (
         <div className="mt-2 space-y-1.5">
@@ -811,9 +858,9 @@ function WeeklyVolumeCard({ days, onPickDays }: {
         </div>
       )}
       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
-        <span><span style={{ color: '#D89A1F' }}>●</span> мало</span>
-        <span><span style={{ color: '#2FA84F' }}>●</span> в норме</span>
-        <span><span style={{ color: '#DF4A45' }}>●</span> много</span>
+        <span><span style={{ color: STATUS_COLORS[1] }}>●</span> мало</span>
+        <span><span style={{ color: STATUS_COLORS[2] }}>●</span> в норме</span>
+        <span><span style={{ color: STATUS_COLORS[3] }}>●</span> много</span>
       </div>
       <div className="mt-1.5 text-[11px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
         Рабочие подходы в неделю на группу. Ориентиры — для роста; смотри на прогресс и восстановление.
@@ -853,7 +900,7 @@ function WeeklyVolumeCard({ days, onPickDays }: {
  * от времени тренировок, средний подход и отработка плана. Данные только
  * по подходам с таймером: ручная запись «60 минут» не даёт времени работы.
  */
-function UnderLoadCard({ days }: { days: number }) {
+function UnderLoadCard({ period, range }: { period: VolumePeriod; range: PeriodRange }) {
   const { entries } = useJournalStore();
   const [open, setOpen] = useState(() => getString('diary_under_load_open', '1') !== '0');
   const toggle = () => {
@@ -863,17 +910,18 @@ function UnderLoadCard({ days }: { days: number }) {
   };
 
   const data = useMemo(() => {
-    const from = Date.now() - days * 24 * 3600 * 1000;
+    const from = range.fromMs;
+    const to = range.toMs;
     // Журнал — единый источник: после импорта из APK сессий может не быть.
     const sessions = (entries || [])
       .filter(e => (e.items || []).length > 0)
       .map(entryToSession);
-    const report = buildReport(sessions, from, Date.now());
+    const report = buildReport(sessions, from, to);
     const timedWorkouts = sessions.filter(
-      s => s.ts >= from && (s.setFacts || []).some(f => (f.actualSec || 0) > 0),
+      s => s.ts >= from && s.ts <= to && (s.setFacts || []).some(f => (f.actualSec || 0) > 0),
     ).length;
     return { report, timedWorkouts };
-  }, [entries, days]);
+  }, [entries, range]);
 
   const { report, timedWorkouts } = data;
   const hasTime = timedWorkouts > 0 && (report.timedSets || 0) > 0;
@@ -883,7 +931,7 @@ function UnderLoadCard({ days }: { days: number }) {
     <div className="bg-[var(--p-labels)] rounded-xl border border-[var(--p-outline)] p-4">
       <button onClick={toggle} className="w-full flex items-center justify-between text-left">
         <span className="text-[14px] font-semibold" style={{ color: 'var(--color-text-main)' }}>
-          Под нагрузкой · {days} дней
+          Под нагрузкой · {periodPhrase(period)}
         </span>
         <span className="text-[16px] leading-none" style={{ color: 'var(--color-text-secondary)' }}>
           {open ? '▾' : '▸'}
@@ -898,7 +946,7 @@ function UnderLoadCard({ days }: { days: number }) {
             <div className="text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
               {report.totalDurationSec > 0
                 ? `${Math.round(report.workSharePct)} % времени тренировок`
-                : `за ${days} дней`}
+                : periodPhrase(period)}
             </div>
             <div className="mt-1 space-y-0.5 text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
               <div>Средний подход — {avgSec} с</div>
@@ -929,7 +977,7 @@ function UnderLoadCard({ days }: { days: number }) {
  * советы и отклонения. Упражнения с цифрами уже есть в записях, поэтому
  * список упражнений и объём по мышцам здесь не дублируются.
  */
-function AnalysisBlock({ days }: { days: number }) {
+function AnalysisBlock({ period, range }: { period: VolumePeriod; range: PeriodRange }) {
   const [open, setOpen] = useState(() => getString('diary_analysis_open', '0') === '1');
   const toggle = () => {
     const next = !open;
@@ -942,7 +990,7 @@ function AnalysisBlock({ days }: { days: number }) {
         className="w-full flex items-center justify-between px-4 py-3 rounded-xl border"
         style={{ background: 'var(--p-labels)', borderColor: 'var(--p-outline)' }}>
         <span className="text-[14px] font-semibold" style={{ color: 'var(--color-text-main)' }}>
-          Рекомендации · {days} дней
+          Рекомендации · {periodPhrase(period)}
         </span>
         <span className="text-[16px] leading-none" style={{ color: 'var(--color-text-secondary)' }}>
           {open ? '▾' : '▸'}
@@ -950,7 +998,7 @@ function AnalysisBlock({ days }: { days: number }) {
       </button>
       {open && (
         <div className="mt-2">
-          <AnalysisTab digest days={days} />
+          <AnalysisTab digest range={range} />
         </div>
       )}
     </div>

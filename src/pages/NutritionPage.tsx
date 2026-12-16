@@ -80,17 +80,17 @@ export function NutritionPage() {
             </div>
 
             <div className="mt-4 grid grid-cols-3 gap-3">
-              <Macro label="Белок" value={`${protein} г`} hint={`${proteinPerKg(goal)} г/кг`} color="bg-[#C0392B]" />
-              <Macro label="Жиры" value={`${fats} г`} hint={`${fatsPerKg(goal)} г/кг`} color="bg-[#C0392B]" />
-              <Macro label="Углеводы" value={`${carbs} г`} hint="остаток" color="bg-[#C0392B]" />
+              <Macro label="Белок" value={`${protein} г`} hint={`${proteinPerKg(goal)} г/кг`} color="bg-[var(--p-circle)]" />
+              <Macro label="Жиры" value={`${fats} г`} hint={`${fatsPerKg(goal)} г/кг`} color="bg-[var(--p-outline)]" />
+              <Macro label="Углеводы" value={`${carbs} г`} hint="остаток" color="bg-[var(--p-labels-text)]" />
             </div>
 
             <div className="mt-4 h-2.5 bg-[var(--color-bg)] rounded-full overflow-hidden flex">
               {calories > 0 && (
                 <>
-                  <div className="bg-[#C0392B]" style={{ width: `${(protein * 4 / calories) * 100}%` }} />
+                  <div className="bg-[var(--p-circle)]" style={{ width: `${(protein * 4 / calories) * 100}%` }} />
                   <div className="bg-[var(--p-outline)]" style={{ width: `${(fats * 9 / calories) * 100}%` }} />
-                  <div className="bg-[var(--p-circle)]" style={{ width: `${(carbs * 4 / calories) * 100}%` }} />
+                  <div className="bg-[var(--p-labels-text)]" style={{ width: `${(carbs * 4 / calories) * 100}%` }} />
                 </>
               )}
             </div>
