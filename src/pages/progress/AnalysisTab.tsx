@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import { useCoachStore, useJournalStore, useProfileStore, useProgramsStore } from '../../core/store';
 import { currentWeek, finishedSessions, phaseForWeek } from '../../core/coach';
-import { missingWorkoutEntries } from '../../core/journalSync';
+import { mergedWorkoutEntries } from '../../core/journalSync';
 import { entryToSession } from '../../core/journalStats';
 import { useExercises, usePicker } from '../../hooks/useExercises';
 import { analyzePhase, type PlanReport } from '../../core/planAdvisor';
@@ -86,11 +86,10 @@ export function AnalysisTab({ digest = false, range }: { digest?: boolean; range
   // Журнал — единый источник. Сессии догоняют только ещё не записанные
   // тренировки: после импорта из APK сессий может не быть вовсе.
   const sessions = useMemo(() => {
-    const adds = missingWorkoutEntries(
+    const all = mergedWorkoutEntries(
       entries, finishedSessions(allSessions),
       id => getById(id)?.name,
     );
-    const all = adds.length ? [...entries, ...adds] : entries;
     return all
       .filter(e => (e.items || []).length > 0)
       .map(entryToSession);

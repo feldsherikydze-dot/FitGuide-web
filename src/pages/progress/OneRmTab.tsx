@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useCoachStore, useJournalStore, useOneRmStore, usePrStore, useProgramsStore } from '../../core/store';
 import { finishedSessions } from '../../core/coach';
-import { missingWorkoutEntries } from '../../core/journalSync';
+import { mergedWorkoutEntries } from '../../core/journalSync';
 import { estimateRm, RM_MAX_REPS } from '../../core/journalStats';
 import { getString, setString } from '../../core/storage';
 import {
@@ -67,11 +67,10 @@ export function OneRmTab() {
       bestWeight = manual.weight;
       bestReps = manual.reps;
     }
-    const adds = missingWorkoutEntries(
+    const all = mergedWorkoutEntries(
       entries, sessions,
       id => programs.find(p => p.id === id)?.name,
     );
-    const all = adds.length ? [...entries, ...adds] : entries;
     for (const e of all) {
       const covered = new Set<string>();
       for (const f of e.setFacts || []) {

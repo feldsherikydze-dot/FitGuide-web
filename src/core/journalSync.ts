@@ -5,6 +5,39 @@
 
 import type { JournalEntry, JournalSetFact, Session } from '../data/types';
 
+/**
+ * Начало тренировки по сессии.
+ *
+ * В вебе старт пишется в startedAt, а у сессий из Android-бэкапа его нет:
+ * там ts — момент финиша (CoachStore.Session.ts = System.currentTimeMillis()
+ * в commitFinish), а запись журнала датирована стартом (entry.date =
+ * startedAtMs). Поэтому для импорта старт = ts − durationSec.
+ */
+export function sessionStartMs(s: Session): number {
+  if (s.startedAt) return s.startedAt;
+  const ts = s.ts || 0;
+  if (ts && s.durationSec && s.durationSec > 0) return ts - s.durationSec * 1000;
+  return ts;
+}
+
+/** Допуск при сверке времени: часы телефона и длительность могут разойтись на секунды. */
+const TWIN_TOLERANCE_MS = 120_000;
+
+/** Эта запись журнала — та же тренировка, что и сессия (по старту или интервалу). */
+function isTwinSession(e: JournalEntry, s: Session): boolean {
+  const start = sessionStartMs(s);
+  if (Math.abs((e.date || 0) - start) <= TWIN_TOLERANCE_MS) return true;
+  const ts = s.ts || 0;
+  if (!ts) return false;
+  const eDate = e.date || 0;
+  const sDur = (s.durationSec || 0) * 1000;
+  const eDur = (e.durationSec || 0) * 1000;
+  // Импорт из Android: запись датирована стартом, сессия — финишем.
+  if (sDur > 0 && eDate <= ts && ts <= eDate + sDur + TWIN_TOLERANCE_MS) return true;
+  if (eDur > 0 && eDate <= ts && ts <= eDate + eDur + TWIN_TOLERANCE_MS) return true;
+  return false;
+}
+
 /** Тренировка → запись журнала. null — если подходов нет, писать нечего. */
 export function sessionToEntry(
   s: Session,
@@ -37,7 +70,7 @@ export function sessionToEntry(
     id: `j-${s.id}`,
     sessionId: s.id,
     // Как entry.date в buildJournalEntry: начало тренировки, а не момент финиша.
-    date: s.startedAt || s.ts || Date.now(),
+    date: sessionStartMs(s) || Date.now(),
     title,
     text: '',
     durationSec: duration > 0 ? duration : undefined,
@@ -70,11 +103,42 @@ export function missingWorkoutEntries(
   for (const s of sessions) {
     if (s.durationSec == null) continue; // незавершённая
     if (ids.has(s.id)) continue;
-    const start = s.startedAt || s.ts || 0;
-    const twin = workouts.some(e => Math.abs((e.date || 0) - start) <= 120_000);
+    const twin = workouts.some(e => isTwinSession(e, s));
     if (twin) continue;
     const e = sessionToEntry(s, undefined, programNameOf?.(s.programId));
     if (e) out.push(e);
   }
   return out;
+}
+
+/**
+ * Записи, которые веб сам добавил к сессиям из Android-бэкапа до того, как
+ * научился сверять старт записи с финишем сессии (ts − durationSec).
+ * Такая запись помечена sessionId сессии, а рядом лежит оригинал из APK без
+ * sessionId — оригинал оставляем (в нём факты подходов), дубль убираем.
+ */
+export function duplicateWorkoutEntryIds(entries: JournalEntry[], sessions: Session[]): string[] {
+  const byId = new Map(sessions.map(s => [s.id, s]));
+  const workouts = entries.filter(e => (e.items || []).length > 0);
+  const out: string[] = [];
+  for (const e of workouts) {
+    const sid = e.sessionId || (e.id && e.id.startsWith('j-') ? e.id.slice(2) : '');
+    const s = sid ? byId.get(sid) : undefined;
+    if (!s) continue;
+    const twin = workouts.some(o => o.id !== e.id && !o.sessionId && isTwinSession(o, s));
+    if (twin) out.push(e.id);
+  }
+  return out;
+}
+
+/** Журнал для расчётов: без дублей импорта + недостающие записи тренировок. */
+export function mergedWorkoutEntries(
+  entries: JournalEntry[],
+  sessions: Session[],
+  programNameOf?: (programId: string) => string | undefined,
+): JournalEntry[] {
+  const removed = new Set(duplicateWorkoutEntryIds(entries, sessions));
+  const base = removed.size ? entries.filter(e => !removed.has(e.id)) : entries;
+  const adds = missingWorkoutEntries(base, sessions, programNameOf);
+  return adds.length ? [...base, ...adds] : base;
 }

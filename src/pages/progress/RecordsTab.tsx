@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useCoachStore, useJournalStore, usePrStore, useProgramsStore } from '../../core/store';
 import { finishedSessions } from '../../core/coach';
-import { missingWorkoutEntries } from '../../core/journalSync';
+import { mergedWorkoutEntries } from '../../core/journalSync';
 import { buildRecords, estimateRm, RM_MAX_REPS } from '../../core/journalStats';
 import {
   Dialog, DialogAction, ExercisePicker, Field, Hint, PrimaryButton, Toast,
@@ -27,11 +27,10 @@ export function RecordsTab() {
   // Журнал — источник истины, как в Android. Сессии догоняют только те
   // тренировки, которые ещё не успели записаться в журнал (старые импорты).
   const records = useMemo(() => {
-    const adds = missingWorkoutEntries(
+    const all = mergedWorkoutEntries(
       entries, sessions,
       id => programs.find(p => p.id === id)?.name,
     );
-    const all = adds.length ? [...entries, ...adds] : entries;
     return buildRecords(all, prs, best);
   }, [entries, sessions, programs, prs, best]);
 

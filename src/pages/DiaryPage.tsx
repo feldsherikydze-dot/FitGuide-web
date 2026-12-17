@@ -15,7 +15,7 @@ import {
 import { buildReport, fmtDur } from '../core/workAnalysis';
 import { planLine } from '../core/journalPlan';
 import { workLabel } from '../core/cardio';
-import { missingWorkoutEntries } from '../core/journalSync';
+import { duplicateWorkoutEntryIds, missingWorkoutEntries } from '../core/journalSync';
 import { entrySets, entryTonnage, entryToSession } from '../core/journalStats';
 import { buildCoachReport } from '../core/report';
 import { buildExerciseIndex, type ExerciseIndex } from '../core/exerciseIndex';
@@ -60,9 +60,15 @@ export function DiaryPage() {
   // Догоняем журнал: тренировки, завершённые до появления записи (или
   // импортированные в историю тренера), попадают в дневник один раз.
   useEffect(() => {
+    const sessionsNow = useCoachStore.getState().sessions;
+    // Дубли, которые веб сам добавил к сессиям из Android-бэкапа (ts — финиш,
+    // запись журнала — старт): рядом лежит оригинал из APK, дубль убираем.
+    for (const id of duplicateWorkoutEntryIds(useJournalStore.getState().entries, sessionsNow)) {
+      useJournalStore.getState().removeEntry(id);
+    }
     const adds = missingWorkoutEntries(
       useJournalStore.getState().entries,
-      useCoachStore.getState().sessions,
+      sessionsNow,
       id => useProgramsStore.getState().programs.find(p => p.id === id)?.name,
     );
     for (const e of adds) useJournalStore.getState().addEntry(e);
