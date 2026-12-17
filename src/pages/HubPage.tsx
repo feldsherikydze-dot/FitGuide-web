@@ -551,7 +551,7 @@ export function HubPage() {
                     transform: touchActive && dragSrc === idx ? 'scale(1.03)' : undefined,
                   }}
                 >
-                  <Link to={tool.to} className={clsx('v2-tile', tool.key === 'workout' && 'v2-tile-primary')}>
+                  <Link to={tool.to} className="v2-tile v2-tile-primary">
                     <span className="v2-tile-badge">
                       <MaskIcon src={tool.icon} color="var(--v2-c-ink)" size={20} />
                     </span>
