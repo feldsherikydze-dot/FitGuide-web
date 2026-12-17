@@ -2,6 +2,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { applyV2 } from './core/visual2'
+
+// Вид 2.0 (превью): до первого кадра ставим data-visual="v2", если включён в настройках.
+applyV2();
 
 // Service Worker — только в собранном приложении.
 //

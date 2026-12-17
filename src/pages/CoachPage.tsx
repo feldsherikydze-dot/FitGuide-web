@@ -31,6 +31,7 @@ import { EMPHASIS_LABELS, healthNotes } from '../core/genderPolicy';
 import { shortExerciseName } from '../core/exercises';
 import type { Day as MenuDay } from '../core/nutrition';
 import type { Phase, Session, Day as ProgramDay } from '../data/types';
+import { useV2 } from '../core/visual2';
 
 const WEEKDAYS_RU = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
 
@@ -86,7 +87,7 @@ const TIPS_FALLBACK = [
 
 function Section({ title }: { title: string }) {
   return (
-    <div className="mt-[18px] text-[15px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+    <div className="fg-coach-sec mt-[18px] text-[15px] font-bold" style={{ color: 'var(--color-text-main)' }}>
       {title}
     </div>
   );
@@ -99,7 +100,7 @@ function Line({
 }) {
   return (
     <div
-      className="mt-[3px] leading-snug"
+      className={`mt-[3px] leading-snug${accent ? ' fg-line-accent' : ''}`}
       style={{
         color: accent ? 'var(--p-circle)' : secondary ? 'var(--color-text-secondary)' : 'var(--color-text-main)',
         fontSize: size,
@@ -115,7 +116,7 @@ function Btn({ children, onClick }: { children: React.ReactNode; onClick: () => 
   return (
     <button
       onClick={onClick}
-      className="w-full mt-2 rounded-xl border font-semibold text-[14px] px-4 py-3 active:opacity-80"
+      className="fg-coach-btn w-full mt-2 rounded-xl border font-semibold text-[14px] px-4 py-3 active:opacity-80"
       style={{ background: 'var(--p-labels)', borderColor: 'var(--p-outline)', color: 'var(--p-labels-text)' }}
     >
       {children}
@@ -165,6 +166,7 @@ function ChoiceChips<T extends number | string>({
 
 export function CoachPage() {
   const navigate = useNavigate();
+  const v2 = useV2();
   const coach = useCoachStore();
   const { getById, programs: allPrograms, add: addProgram } = useProgramsStore();
   const { profile, setProfile } = useProfileStore();
@@ -354,7 +356,18 @@ export function CoachPage() {
     return () => window.clearInterval(id);
   }, [remOn, remTime]);
 
-  const header = (
+  const header = v2 ? (
+    <div className="sticky top-0 z-30 v2-appbar safe-top-1" style={{ background: 'var(--color-bg)' }}>
+      <button onClick={() => navigate('/')} className="v2-iconbtn" aria-label="Назад">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m14.5 5-7 7 7 7" />
+        </svg>
+      </button>
+      <div className="v2-app-title">Карманный тренер</div>
+      <div className="flex-1 min-w-0" />
+      <span className="v2-chip-lime">Неделя {plan.week}/{program?.weeks ?? 8}</span>
+    </div>
+  ) : (
     <div className="sticky top-0 z-30 flex items-center px-2 pb-1 w-full safe-top-1 bg-[var(--color-bg)]">
       <button onClick={() => navigate('/')} className="w-12 h-12 flex items-center justify-center rounded-full active:bg-black/5"
         aria-label="Назад">
@@ -972,9 +985,190 @@ export function CoachPage() {
     </button>
   );
 
+  // ---------- Вид 2.0: план на сегодня + черновик (общие для «тренера» и «своей программы») ----------
+  const draftPct = draftTotal > 0 ? Math.round((draftDone / draftTotal) * 100) : 0;
+  const dayTitleV2 = pickedDay?.title || next?.title || plan.title.split(' · ')[0];
+  const v2PlanCard = (
+    <>
+          <section className="v2-card v2-card-hero">
+            <div className="v2-kicker">План на сегодня</div>
+            {plan.kind === 'nocheckin' ? (
+              <>
+                <div className="v2-hero-day">{plan.title}</div>
+                {plan.restLine && <p className="v2-muted" style={{ marginTop: 4 }}>{plan.restLine}</p>}
+                <button className="v2-btn-primary" style={{ marginTop: 14 }} onClick={openReadiness}>
+                  {checkin ? 'Изменить самочувствие' : 'Отметить самочувствие'}
+                </button>
+              </>
+            ) : plan.kind === 'checkpoint' ? (
+              <>
+                <div className="v2-hero-day">{plan.title}</div>
+                {plan.restLine && <p className="v2-muted" style={{ marginTop: 4 }}>{plan.restLine}</p>}
+                <button className="v2-btn-primary" style={{ marginTop: 14 }} onClick={() => navigate('/assessment?checkpoint=1')}>
+                  Пройти замеры и корректировку
+                </button>
+                {hasDraft && dayPicker}
+              </>
+            ) : plan.kind === 'rest' ? (
+              <>
+                <div className="v2-hero-day">{plan.title}</div>
+                {plan.restLine && <p className="v2-muted" style={{ marginTop: 4 }}>{plan.restLine}</p>}
+                {next && (
+                  <button className="v2-btn-primary" style={{ marginTop: 14 }}
+                    onClick={() => (pickedDay ? pickDay(pickedDay) : startWorkout(hasDraft))}>
+                    Тренироваться сверх плана
+                  </button>
+                )}
+                {next && dayPicker}
+              </>
+            ) : (
+              <>
+                <div className="v2-row-between" style={{ marginTop: 6 }}>
+                  <div className="v2-hero-day">{dayTitleV2}</div>
+                  {score > 0 && <span className="v2-chip-pink">Готовность {score}/9</span>}
+                </div>
+                <p className="v2-muted" style={{ marginTop: 4 }}>
+                  {score > 0 ? advice : (plan.restLine || 'Отметь самочувствие — тренер подберёт нагрузку на сегодня.')}
+                </p>
+                {plan.canStart && next && (
+                  <button className="v2-btn-primary" style={{ marginTop: 14 }}
+                    onClick={() => (hasDraft ? setDayConfirm(pickedDay ?? next) : (pickedDay ? pickDay(pickedDay) : startWorkout(false)))}>
+                    {hasDraft ? 'Начать заново' : 'Начать тренировку'}
+                  </button>
+                )}
+                {deload && <p className="v2-muted" style={{ marginTop: 8 }}>Разгрузка: веса −20 %, подходов меньше на один.</p>}
+                {plan.loadLine && <p className="v2-muted" style={{ marginTop: 6 }}>{plan.loadLine}</p>}
+                {nextIdx === 0 && cycle > 1 && (
+                  <p className="v2-muted" style={{ marginTop: 6 }}>Новый круг — вес и повторы тренер подберёт сам.</p>
+                )}
+                {dayPicker}
+              </>
+            )}
+          </section>
+
+          {plan.kind !== 'nocheckin' && hasDraft && draft && draftDay && (
+            <section className="v2-card v2-card-draft">
+              <div className="v2-row-between">
+                <span className="v2-kicker v2-kicker-a">Тренировка не закончена</span>
+                <span className="v2-draft-clock">{draftClock}</span>
+              </div>
+              <div className="v2-draft-title">{draft.dayTitle || draftDay.title}</div>
+              <div className="v2-muted tabular-nums" style={{ marginTop: 2 }}>{draftDone} из {draftTotal} подходов</div>
+              <div className="v2-bar v2-bar-pink" style={{ marginTop: 10 }}>
+                <i style={{ width: `${draftPct}%` }} />
+              </div>
+              <div className="v2-draft-actions">
+                <div className="flex flex-col gap-2">
+                  <button className="v2-btn-primary v2-btn-sm" onClick={() => openDraft(false)}>
+                    Продолжить <span className="tabular-nums">· {draftClock}</span>
+                  </button>
+                  <button className="v2-btn-ghost v2-btn-sm" onClick={() => openDraft(true)}>
+                    Завершить и сохранить
+                  </button>
+                </div>
+                <button className="v2-btn-link-danger" onClick={() => setDraftDelete(true)}>Удалить</button>
+              </div>
+            </section>
+          )}
+    </>
+  );
+
+  // ---------- Вид 2.0: карточка «Готовность сегодня» (без дубля совета из плана) ----------
+  const v2ReadinessCard = (
+    <section className="v2-card">
+      <div className="v2-kicker">Готовность сегодня</div>
+      {!checkin ? (
+        <p className="v2-muted" style={{ marginTop: 4 }}>Отметь самочувствие — тренер подберёт нагрузку на сегодня.</p>
+      ) : (
+        <div className="v2-ready-row">
+          <span>Сон: {sleepLabel(checkin.sleep)}</span>
+          <span>Забитость: {soreLabel(checkin.sore)}</span>
+          <span>Энергия: {energyLabel(checkin.energy)}</span>
+        </div>
+      )}
+      {checkin && score <= 4 && (
+        <p className="v2-muted" style={{ marginTop: 6 }}>Готовность низкая: веса и подходы снижены, подходов на один меньше.</p>
+      )}
+      {checkin && checkin.sore <= 1 && (
+        <p className="v2-muted" style={{ marginTop: 6 }}>Мышцы сильно забиты — разомнись дольше, работай плавно, без рекордов.</p>
+      )}
+      <button className="v2-btn-ghost" style={{ marginTop: 10 }} onClick={openReadiness}>
+        {checkin ? 'Изменить самочувствие' : 'Отметить самочувствие'}
+      </button>
+    </section>
+  );
+
   // ---------------------------------------------------------------- путь «своя программа»
 
   if (coach.coachPath === 'own') {
+    if (v2) {
+      return (
+        <div className="max-w-2xl mx-auto pb-10 w-full">
+          {header}
+          <div className="px-4 flex flex-col gap-3">
+            <div className="v2-coach-head">
+              <div className="v2-prog-line">
+                <span className="v2-prog-name">{program.name}</span>
+                <span className="v2-chip-ghost">На этой неделе: {doneThisWeek}</span>
+              </div>
+              <div className="v2-prog-sub">
+                {phase ? `${phase.label} · недели ${phase.weekStart}–${phase.weekEnd}` : 'Программа'}
+                {' · '}неделя {week} из {program.weeks}{cycle > 1 ? ` · круг ${cycle}` : ''}
+              </div>
+            </div>
+            {v2PlanCard}
+            {v2ReadinessCard}
+            <section className="v2-card">
+              <div className="v2-kicker">О программе</div>
+              {lastSession
+                ? <div className="v2-muted" style={{ marginTop: 4 }}>Последняя тренировка: {fmtDate(lastSession.ts)}</div>
+                : <div className="v2-muted" style={{ marginTop: 4 }}>Ещё не тренировались по этой программе</div>}
+              <div className="v2-muted" style={{ marginTop: 4 }}>
+                {plannedPerWeek > 0 && doneThisWeek > plannedPerWeek
+                  ? `На этой неделе: ${doneThisWeek} (план ${plannedPerWeek}) — идёшь с опережением!`
+                  : plannedPerWeek > 0
+                    ? `На этой неделе: ${doneThisWeek} из ${plannedPerWeek} тренировок`
+                    : `На этой неделе: ${doneThisWeek}`}
+              </div>
+              {deload ? (
+                <div style={{ marginTop: 6, color: 'var(--p-outline)', fontSize: 13, fontWeight: 700 }}>
+                  Разгрузочная неделя: веса и объём снижены автоматически.
+                </div>
+              ) : null}
+              {progUpdated}
+              <div className="flex flex-col gap-2" style={{ marginTop: 10 }}>
+                <button className="v2-btn-ghost" onClick={() => navigate('/programs/mine')}>Программа тренировки</button>
+                <button className="v2-btn-ghost"
+                  onClick={() => { setWeightInput(curWeight > 0 ? fw(curWeight) : ''); setWeightOpen(true); }}>
+                  Записать вес
+                </button>
+                <button className="v2-btn-ghost" onClick={chooseOwn}>Выбрать другую программу</button>
+              </div>
+            </section>
+            {watchEnabled && (
+              <details className="v2-fold">
+                <summary>
+                  <span>Часы и датчики</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+                </summary>
+                <div className="v2-fold-body">
+                  <div className="v2-muted">Часы не подключены.</div>
+                  <button className="v2-btn-ghost v2-btn-sm" style={{ marginTop: 8, width: 'auto', padding: '0 14px' }} onClick={() => navigate('/settings')}>
+                    Настроить часы
+                  </button>
+                </div>
+              </details>
+            )}
+            <section className="v2-card">
+              {reminderSection}
+            </section>
+            {resetBtn}
+          </div>
+          {dialogs()}
+          {ownChooser}
+        </div>
+      );
+    }
     return (
       <div className="max-w-2xl mx-auto pb-10 w-full">
         {header}
@@ -1077,48 +1271,8 @@ export function CoachPage() {
     );
   }
 
-  // ---------------------------------------------------------------- полный экран тренера
-
-  return (
-    <div className="max-w-2xl mx-auto pb-10 w-full">
-      {header}
-      <div className="px-4">
-        {profileSection}
-        <Line bold size={18}>{program.name}</Line>
-        {phase && <Line secondary>Фаза: {phase.label} · недели {phase.weekStart}–{phase.weekEnd}</Line>}
-        <Line bold size={15}>
-          {cycle > 1 ? `Неделя ${week} из ${program.weeks} · круг ${cycle}` : `Неделя ${week} из ${program.weeks}`}
-        </Line>
-
-        <Line secondary>
-          {lastSession ? `Последняя тренировка: ${fmtDate(lastSession.ts)}` : 'Ещё не тренировались по этой программе'}
-        </Line>
-        <Line secondary>
-          {plannedPerWeek > 0 && doneThisWeek > plannedPerWeek
-            ? `На этой неделе: ${doneThisWeek} (план ${plannedPerWeek}) — идёшь с опережением!`
-            : plannedPerWeek > 0
-              ? `На этой неделе: ${doneThisWeek} из ${plannedPerWeek} тренировок`
-              : `На этой неделе: ${doneThisWeek}`}
-        </Line>
-        {cycle > 1 && (
-          <Line secondary>
-            Программа пройдена — веду по кругу: недели и фазы те же, разгрузка по плану, веса продолжают расти.
-          </Line>
-        )}
-        {deload ? (
-          <Line bold accent>Разгрузочная неделя: веса и объём снижены автоматически.</Line>
-        ) : stalled ? (
-          <Line bold accent>
-            Тренер советует разгрузку: прогресс встал. На этой неделе снизь вес и объём — восстановись и вернёшься сильнее.
-          </Line>
-        ) : null}
-
-        {progUpdated}
-        <Btn onClick={() => navigate('/programs/mine')}>Программа тренировки</Btn>
-        <Btn onClick={() => { setWeightInput(curWeight > 0 ? fw(curWeight) : ''); setWeightOpen(true); }}>Записать вес</Btn>
-        {readinessSection}
-        {startBlock}
-
+  const coachRest = (
+    <>
         <Section title="Ограничения по здоровью" />
         {limits.length === 0 ? (
           <Line secondary>Не отмечено. Отметь, если что-то беспокоит — тренер уберёт рискованные упражнения из замен.</Line>
@@ -1496,6 +1650,139 @@ export function CoachPage() {
 
         {reminderSection}
         {resetBtn}
+    </>
+  );
+
+  // ---------------------------------------------------------------- полный экран тренера
+
+  // ---------- Вид 2.0 (превью): карманный тренер ----------
+  if (v2) {
+    const totalDays = cycleOrder.length || cycleDays.length;
+    const dayPos = cyclePos || (curDayIdx >= 0 ? curDayIdx + 1 : 0);
+    const phaseTitle = phase ? phase.label : 'Программа';
+    const phaseWeeks = phase ? `недели ${phase.weekStart}–${phase.weekEnd}` : `недели 1–${program.weeks}`;
+    return (
+      <div className="max-w-2xl mx-auto pb-10 w-full">
+        {header}
+        <div className="px-4 flex flex-col gap-3">
+          <div className="v2-coach-head">
+            <div className="v2-prog-line">
+              <span className="v2-prog-name">{program.name}</span>
+              <span className="v2-chip-ghost">На этой неделе: {doneThisWeek}</span>
+            </div>
+            <div className="v2-prog-sub">
+              {phaseTitle} · {phaseWeeks}{dayPos > 0 ? ` · день ${dayPos} из ${totalDays}` : ''}{cycle > 1 ? ` · круг ${cycle}` : ''}
+            </div>
+          </div>
+
+          {v2PlanCard}
+
+          {watchEnabled && (
+            <details className="v2-fold">
+              <summary>
+                <span>Часы и датчики</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+              </summary>
+              <div className="v2-fold-body">
+                <div className="v2-muted">Часы не подключены.</div>
+                <button className="v2-btn-ghost v2-btn-sm" style={{ marginTop: 8, width: 'auto', padding: '0 14px' }} onClick={() => navigate('/settings')}>
+                  Настроить часы
+                </button>
+              </div>
+            </details>
+          )}
+
+          {v2ReadinessCard}
+
+          <section className="v2-card">
+            <div className="v2-kicker">О программе</div>
+            {lastSession
+              ? <div className="v2-muted" style={{ marginTop: 4 }}>Последняя тренировка: {fmtDate(lastSession.ts)}</div>
+              : <div className="v2-muted" style={{ marginTop: 4 }}>Ещё не тренировались по этой программе</div>}
+            <div className="v2-muted" style={{ marginTop: 4 }}>
+              {plannedPerWeek > 0 && doneThisWeek > plannedPerWeek
+                ? `На этой неделе: ${doneThisWeek} (план ${plannedPerWeek}) — идёшь с опережением!`
+                : plannedPerWeek > 0
+                  ? `На этой неделе: ${doneThisWeek} из ${plannedPerWeek} тренировок`
+                  : `На этой неделе: ${doneThisWeek}`}
+            </div>
+            {cycle > 1 && (
+              <div className="v2-muted" style={{ marginTop: 4 }}>
+                Программа пройдена — веду по кругу: недели и фазы те же, разгрузка по плану, веса продолжают расти.
+              </div>
+            )}
+            {deload ? (
+              <div style={{ marginTop: 6, color: 'var(--p-outline)', fontSize: 13, fontWeight: 700 }}>
+                Разгрузочная неделя: веса и объём снижены автоматически.
+              </div>
+            ) : stalled ? (
+              <div style={{ marginTop: 6, color: 'var(--p-outline)', fontSize: 13, fontWeight: 700 }}>
+                Тренер советует разгрузку: прогресс встал. На этой неделе снизь вес и объём — восстановись и вернёшься сильнее.
+              </div>
+            ) : null}
+            {progUpdated}
+            <div className="flex flex-col gap-2" style={{ marginTop: 10 }}>
+              <button className="v2-btn-ghost" onClick={() => navigate('/programs/mine')}>Программа тренировки</button>
+              <button className="v2-btn-ghost"
+                onClick={() => { setWeightInput(curWeight > 0 ? fw(curWeight) : ''); setWeightOpen(true); }}>
+                Записать вес
+              </button>
+            </div>
+          </section>
+
+          <section className="v2-card">
+            {profileSection}
+          </section>
+
+          {coachRest}
+        </div>
+
+        {dialogs()}
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-2xl mx-auto pb-10 w-full">
+      {header}
+      <div className="px-4">
+        {profileSection}
+        <Line bold size={18}>{program.name}</Line>
+        {phase && <Line secondary>Фаза: {phase.label} · недели {phase.weekStart}–{phase.weekEnd}</Line>}
+        <Line bold size={15}>
+          {cycle > 1 ? `Неделя ${week} из ${program.weeks} · круг ${cycle}` : `Неделя ${week} из ${program.weeks}`}
+        </Line>
+
+        <Line secondary>
+          {lastSession ? `Последняя тренировка: ${fmtDate(lastSession.ts)}` : 'Ещё не тренировались по этой программе'}
+        </Line>
+        <Line secondary>
+          {plannedPerWeek > 0 && doneThisWeek > plannedPerWeek
+            ? `На этой неделе: ${doneThisWeek} (план ${plannedPerWeek}) — идёшь с опережением!`
+            : plannedPerWeek > 0
+              ? `На этой неделе: ${doneThisWeek} из ${plannedPerWeek} тренировок`
+              : `На этой неделе: ${doneThisWeek}`}
+        </Line>
+        {cycle > 1 && (
+          <Line secondary>
+            Программа пройдена — веду по кругу: недели и фазы те же, разгрузка по плану, веса продолжают расти.
+          </Line>
+        )}
+        {deload ? (
+          <Line bold accent>Разгрузочная неделя: веса и объём снижены автоматически.</Line>
+        ) : stalled ? (
+          <Line bold accent>
+            Тренер советует разгрузку: прогресс встал. На этой неделе снизь вес и объём — восстановись и вернёшься сильнее.
+          </Line>
+        ) : null}
+
+        {progUpdated}
+        <Btn onClick={() => navigate('/programs/mine')}>Программа тренировки</Btn>
+        <Btn onClick={() => { setWeightInput(curWeight > 0 ? fw(curWeight) : ''); setWeightOpen(true); }}>Записать вес</Btn>
+        {readinessSection}
+        {startBlock}
+
+{coachRest}
       </div>
 
       {dialogs()}

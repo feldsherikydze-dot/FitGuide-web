@@ -42,6 +42,7 @@ import {
   previewSignal,
 } from '../core/signal';
 import { Dialog, DialogAction, Field, Toast } from './progress/common';
+import { useV2, setV2 } from '../core/visual2';
 
 const APP_VERSION = __APP_VERSION__;
 
@@ -72,7 +73,7 @@ const CLOCK_DIGITAL_STYLES: { key: 'classic' | 'minimal'; label: string }[] = [
 function SettingsCard({ children }: { children: ReactNode }) {
   return (
     <div
-      className="mx-2 my-2 rounded-[18px] p-5"
+      className="fg-settings-card mx-2 my-2 rounded-[18px] p-5"
       style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)' }}
     >
       {children}
@@ -108,6 +109,7 @@ function Switch({ checked, onChange, label }: {
 export function SettingsPage() {
   const navigate = useNavigate();
   const { theme, setTheme } = useUIStore();
+  const v2 = useV2();
 
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showRestoreConfirm, setShowRestoreConfirm] = useState(false);
@@ -460,6 +462,16 @@ export function SettingsPage() {
               {THEME_LABELS[value]}
             </button>
           ))}
+        </div>
+
+        <div className="mt-4 text-[14px] font-bold" style={labelMain}>Лаунчер</div>
+        <div className="mt-1 text-[13px] leading-snug" style={secondary}>
+          Лаунчер 1 — привычный вид. Лаунчер 2 — новый визуал 2.0 (превью): загрузка, главная,
+          тренер, тренировка. Данные общие: переключаться можно в любой момент.
+        </div>
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          <button onClick={() => setV2(false)} className={chip(!v2)}>Лаунчер 1 · классика</button>
+          <button onClick={() => setV2(true)} className={chip(v2)}>Лаунчер 2 · новый (превью)</button>
         </div>
       </SettingsCard>
 

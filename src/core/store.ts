@@ -393,6 +393,12 @@ const THEME_BG: Record<'light' | 'dark', string> = {
   dark: '#0D0F11',
 };
 
+// Вид 2.0: свои фоны окна (как в index.html до первой отрисовки).
+const THEME_BG_V2: Record<'light' | 'dark', string> = {
+  light: '#eef4f1',
+  dark: '#090b0d',
+};
+
 function systemTheme(): 'light' | 'dark' {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
@@ -403,7 +409,8 @@ function systemTheme(): 'light' | 'dark' {
  */
 function syncBrowserChrome(t: 'light' | 'dark' | 'system') {
   const resolved = t === 'system' ? systemTheme() : t;
-  const bg = THEME_BG[resolved];
+  const v2 = document.documentElement.getAttribute('data-visual') === 'v2';
+  const bg = (v2 ? THEME_BG_V2 : THEME_BG)[resolved];
   const root = document.documentElement;
   root.style.backgroundColor = bg;
   const meta = document.querySelector('meta[name="theme-color"]');

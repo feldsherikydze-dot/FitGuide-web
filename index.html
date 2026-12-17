@@ -49,7 +49,14 @@
           theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
             ? 'dark' : 'light';
         }
-        var bg = theme === 'light' ? '#F5F8F6' : '#0D0F11';
+        // Вид 2.0 (превью): флаг до первой отрисовки, чтобы не мигнуть старым видом.
+        try {
+          if (localStorage.getItem('fitguide_web_visual2') === '1') {
+            document.documentElement.setAttribute('data-visual', 'v2');
+          }
+        } catch (e) {}
+        var v2 = document.documentElement.getAttribute('data-visual') === 'v2';
+        var bg = theme === 'light' ? (v2 ? '#eef4f1' : '#F5F8F6') : (v2 ? '#090b0d' : '#0D0F11');
         document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
         document.documentElement.style.backgroundColor = bg;
         var meta = document.querySelector('meta[name="theme-color"]');
@@ -73,6 +80,8 @@
         try {
           var LS = window.localStorage;
           if (LS.getItem('fitguide_web_splash_enabled') === 'false') { drop(); return; }
+          // Вид 2.0: фото-заставка не нужна, экран рисует React сразу.
+          if (LS.getItem('fitguide_web_visual2') === '1') { drop(); return; }
           var src = '';
           var my = null;
           try { my = JSON.parse(LS.getItem('fitguide_web_splash_my_bgs') || '[]'); } catch (e) {}

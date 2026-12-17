@@ -15,6 +15,7 @@ import { useProfileStore } from '../core/store';
 import { getJSON, setJSON, KEYS, getString, setString } from '../core/storage';
 import { usePaletteVars, asset } from '../components/ui';
 import { slotColor, contrastOn } from '../core/palette';
+import { useV2 } from '../core/visual2';
 
 const WISHES = [
   'Желаю отличной тренировки!',
@@ -275,6 +276,12 @@ function DigitalClockSplash({ style = 'classic', light = false }: { style?: stri
 export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; initialRoute?: '/' | '/onboarding' | '/settings' }) {
   const { profile } = useProfileStore();
   usePaletteVars();
+  const v2 = useV2();
+
+  // Вид 2.0: фото-подложка из index.html не нужна — сразу чистый фон и часы.
+  useEffect(() => {
+    if (v2) document.getElementById('bootSplash')?.remove();
+  }, [v2]);
 
   // Состояние
   const [loaded, setLoaded] = useState(false);
@@ -547,6 +554,68 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
   const primaryText = topLight ? 'rgba(0,0,0,0.95)' : '#fff';
   const secondaryText = topLight ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)';
   const textShadow = topLight ? '0 1px 6px rgba(255,255,255,0.8)' : '0 1px 6px rgba(0,0,0,0.6)';
+
+  // ---------- Вид 2.0 (превью): чистый фон, кольцевые часы, полоса с бегуном ----------
+  if (v2) {
+    const hourAngle = (now.getHours() % 12) * 30 + now.getMinutes() * 0.5;
+    const minAngle = now.getMinutes() * 6 + now.getSeconds() * 0.1;
+    const show = loaded && startButtonVisible;
+    return (
+      <div id="rootSplash" className="fixed inset-0 z-50 v2-splash" onContextMenu={e => e.preventDefault()}>
+        <div className="v2-splash-glow" />
+        <div className="v2-splash-head" style={{ opacity: showGreeting ? 1 : 0, transition: 'opacity 400ms ease-out' }}>
+          <div className="v2-splash-greet">{greetingFor(now.getHours())}</div>
+          {userName && <div className="v2-splash-name">{userName}</div>}
+          <p className="v2-splash-quote">{quote}</p>
+        </div>
+        {clockEnabled && (
+          clockMode === 'digital' ? (
+            <div className="v2-splash-clock" style={{ display: 'grid', placeItems: 'center' }}>
+              <div className="v2-clock" style={{ fontSize: 44 }}>
+                {now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
+              </div>
+            </div>
+          ) : (
+            <div className="v2-splash-clock">
+              <svg viewBox="0 0 164 164" fill="none" aria-hidden="true">
+                <circle cx="82" cy="82" r="78" stroke="var(--v2-hair-strong)" strokeWidth="1.5" />
+                <circle cx="82" cy="82" r="70" stroke="var(--v2-hair)" strokeWidth="1" />
+                <g stroke="var(--color-text-secondary)" strokeWidth="2.4" strokeLinecap="round">
+                  {Array.from({ length: 12 }, (_, i) => (
+                    <path key={i} d="M82 10v7" transform={`rotate(${i * 30} 82 82)`} />
+                  ))}
+                </g>
+                <path d="M82 82V50" stroke="var(--color-text-main)" strokeWidth="4.5" strokeLinecap="round" transform={`rotate(${hourAngle} 82 82)`} />
+                <path d="M82 82V34" stroke="var(--p-circle)" strokeWidth="2.6" strokeLinecap="round" transform={`rotate(${minAngle} 82 82)`} />
+                <circle cx="82" cy="82" r="5" fill="var(--p-circle)" />
+              </svg>
+            </div>
+          )
+        )}
+        {barVisible && (
+          <div className="v2-splash-bar-wrap">
+            <div className="v2-splash-bar">
+              <i style={{ width: `${progress}%` }} />
+              <b className="v2-splash-runner" style={{ left: `${progress}%` }} />
+            </div>
+          </div>
+        )}
+        <button
+          id="btnStartSplash"
+          onClick={handleStart}
+          className="v2-splash-start"
+          style={{
+            opacity: show ? 1 : 0,
+            transform: show ? 'scale(1)' : 'scale(0.7)',
+            pointerEvents: show ? 'auto' : 'none',
+          }}
+        >
+          Старт
+        </button>
+        <div className="v2-splash-ver">v{__APP_VERSION__} · {__BUILD_STAMP__}</div>
+      </div>
+    );
+  }
 
   return (
     <div id="rootSplash" className="fixed inset-0 z-50 bg-black" onContextMenu={e => e.preventDefault()} onMouseDown={e => { if (e.button === 2) toggleBgMode(); }}>

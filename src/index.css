@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Вид 2.0 (превью): подключается атрибутом data-visual="v2" на <html>. */
+@import "./visual2.css";
 /* Tailwind 4 не читает tailwind.config.js сам — подключаем старый конфиг явно. */
 @config "../tailwind.config.js";
 

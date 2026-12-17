@@ -8,7 +8,7 @@
 //   C = #8FFF00 (лайм кругляшки)   D = наследует A
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { useProfileStore, useProgramsStore, useCoachStore } from '../core/store';
 import { usePaletteVars, TopBar, TopBarButton, ToolTile, MiniPlayer, SearchField, MaskIcon, type ToolDef, asset } from '../components/ui';
@@ -17,6 +17,7 @@ import { usePlayer } from '../core/player';
 import { getWaterToday, addWater, getWaterGoal, liters } from '../core/water';
 import { fetchWeek, weatherEmoji, useWeather, type DayForecast } from '../core/weather';
 import { slotColor, activeTheme } from '../core/palette';
+import { useV2 } from '../core/visual2';
 
 // Порядок ярлыков — как buildTools() в MainActivity
 const TOOLS: ToolDef[] = [
@@ -49,6 +50,7 @@ export function HubPage() {
   const { programs } = useProgramsStore();
   const { sessions } = useCoachStore();
   usePaletteVars();
+  const v2 = useV2();
 
   const circle = slotColor('circleIcons');
   const outline = slotColor('outline');
@@ -348,6 +350,256 @@ export function HubPage() {
     if (query.trim()) navigate('/search?q=' + encodeURIComponent(query.trim()));
   };
 
+  // Диалоги и тост — общие для обоих видов (v2 и обычного).
+  const overlays = (
+    <>
+      {weatherOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-6"
+          onClick={() => setWeatherOpen(false)}>
+          <div className="w-full max-w-md rounded-[20px] p-5 max-h-[85vh] overflow-y-auto"
+            style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)' }}
+            onClick={e => e.stopPropagation()}>
+            <h3 className="text-[20px] font-bold mb-2" style={{ color: 'var(--p-on-labels)' }}>
+              Погода на неделю
+            </h3>
+            <div className="text-[15px] leading-normal whitespace-pre-line" style={{ color: 'var(--p-on-labels)' }}>
+              {week === null
+                ? 'Погода загружается…'
+                : week.length === 0
+                  ? 'Нет данных о погоде. Проверьте интернет и город.'
+                  : week.map((d, i) => `${dayLabel(d.date, i)}: ${weatherEmoji(d.code)} ${d.tMin}°…${d.tMax}°`).join('\n')}
+            </div>
+            <input
+              value={weatherCity}
+              onChange={e => setWeatherCity(e.target.value)}
+              placeholder="Красноярск"
+              className="mt-3 w-full px-3 py-3 rounded-xl border text-[15px]"
+              style={{ background: 'var(--p-labels)', borderColor: 'var(--p-outline)', color: 'var(--p-on-labels)' }}
+            />
+            <div className="flex justify-end gap-2 mt-4">
+              <button onClick={() => setWeatherOpen(false)}
+                className="px-4 py-2 rounded-xl border font-semibold text-[13px] uppercase tracking-wide"
+                style={{ borderColor: 'var(--p-outline)', color: 'var(--p-labels-text)' }}>
+                Отмена
+              </button>
+              <button onClick={applyWeatherCity}
+                className="px-4 py-2 rounded-xl border font-semibold text-[13px] uppercase tracking-wide"
+                style={{ borderColor: 'var(--p-outline)', color: 'var(--p-labels-text)' }}>
+                Обновить
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {farewellOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-6"
+          onClick={() => setFarewellOpen(false)}>
+          <div className="w-full max-w-md rounded-2xl p-5"
+            style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)' }}
+            onClick={e => e.stopPropagation()}>
+            <h3 className="text-[18px] font-bold mb-2" style={{ color: 'var(--p-labels-text)' }}>
+              До встречи!
+            </h3>
+            <p className="text-[15px] leading-snug" style={{ color: 'var(--p-labels-text)' }}>
+              Спасибо за тренировку. Возвращайтесь за новыми рекордами!
+            </p>
+            <div className="flex gap-2 mt-4">
+              <button onClick={() => setFarewellOpen(false)}
+                className="flex-1 rounded-xl border font-semibold py-3"
+                style={{ borderColor: 'var(--p-outline)', color: 'var(--p-labels-text)' }}>
+                Остаться
+              </button>
+              <button onClick={exitApp}
+                className="flex-1 rounded-xl border font-semibold py-3"
+                style={{ background: 'var(--p-circle)', borderColor: 'var(--p-circle)', color: 'var(--p-on-circle)' }}>
+                Уйти
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="fixed left-1/2 -translate-x-1/2 bottom-28 px-4 py-2 rounded-full text-[13px] font-medium z-50"
+          style={{ background: 'var(--p-labels)', color: 'var(--p-labels-text)', border: '1px solid var(--p-outline)' }}>
+          {toast}
+        </div>
+      )}
+    </>
+  );
+
+  // ---------- Вид 2.0 (превью): главная ----------
+  if (v2) {
+    const goal = getWaterGoal(profile?.weightKg ?? 0);
+    const waterPct = goal > 0 ? Math.min(100, Math.round((water / goal) * 100)) : 0;
+    const waterDone = water >= goal;
+    const tempText = weather.loading || weather.temp === null
+      ? '·'
+      : `${weather.temp > 0 ? '+' : ''}${Math.round(weather.temp)}°`;
+    return (
+      <div className="h-[100dvh] overflow-hidden flex flex-col" style={{ background: 'var(--color-bg)' }}>
+        <header className="v2-appbar safe-top relative z-20">
+          <div className="v2-brand">FitGuide<i className="v2-brand-dot" /></div>
+          <div className="flex-1 min-w-0" />
+          <div className="flex gap-2">
+            <button onClick={() => navigate('/profile')} aria-label="Профиль" className="v2-iconbtn">
+              <MaskIcon src={asset('icons/ic_tool_profile.svg')} color="var(--color-text-main)" size={20} />
+            </button>
+            <button onClick={() => navigate('/settings')} aria-label="Настройки" className="v2-iconbtn">
+              <MaskIcon src={asset('icons/ic_settings.svg')} color="var(--color-text-main)" size={20} />
+            </button>
+          </div>
+        </header>
+
+        <div className="fg-scroll fg-no-scrollbar fg-no-select flex-1 min-h-0 v2-content">
+          {/* Часы, дата, погода, неделя */}
+          <div className="v2-card select-none cursor-pointer"
+            onClick={() => navigate('/diary?tab=calendar')}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="v2-clock">{timeStr}</div>
+                <div className="v2-date">{dateStr}</div>
+              </div>
+              <div className="text-right flex-shrink-0"
+                onClick={e => { e.stopPropagation(); openWeather(); }}>
+                <div className="v2-weather">
+                  {tempText}{weather.emoji ? <span className="text-[18px] ml-1">{weather.emoji}</span> : null}
+                </div>
+                <div className="v2-city">{weather.loading ? '…' : weather.city || ''}</div>
+              </div>
+            </div>
+            <div className="v2-week">
+              {weekDays.map(({ date, isToday }) => {
+                const hasSession = sessions.some(s => new Date(s.ts).toDateString() === date.toDateString());
+                return (
+                  <div key={date.toISOString()} className="v2-wd">
+                    <span className={clsx('v2-wd-label', isToday && 'v2-wd-label-on')}>
+                      {WEEKDAYS[(date.getDay() + 6) % 7]}
+                    </span>
+                    <span className={clsx('v2-wd-num', isToday && 'v2-wd-today')}>{date.getDate()}</span>
+                    <span className={clsx('v2-wd-dot', !hasSession && 'invisible')} />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Вода */}
+          {waterEnabled && (
+            <div className="v2-card">
+              <div className="flex items-center gap-3">
+                <span className="v2-water-badge">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 3c3.5 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 2.5-6.5 6-11z" />
+                  </svg>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[14px] font-semibold" style={{ color: 'var(--color-text-main)' }}>
+                    {waterDone ? 'Вода сегодня — норма выполнена' : 'Вода сегодня'}
+                  </div>
+                  <div className="text-[12px] tabular-nums" style={{ color: 'var(--color-text-secondary)' }}>
+                    {liters(water)} из {liters(goal)} л
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={() => setWater(addWater(250))} className="v2-pillbtn">+250</button>
+                  <button onClick={() => setWater(addWater(500))} className="v2-pillbtn">+500</button>
+                </div>
+              </div>
+              <div className="v2-bar mt-3"><i style={{ width: `${waterPct}%` }} /></div>
+            </div>
+          )}
+
+          {/* Поиск — если включён в настройках */}
+          {searchEnabled && (
+            <div onKeyDown={e => { if (e.key === 'Enter') submitSearch(); }}>
+              <SearchField
+                value={query}
+                onChange={handleSearch}
+                placeholder="Поиск упражнений, мышц…"
+              />
+            </div>
+          )}
+
+          {/* Ярлыки */}
+          <div ref={gridRef} className="grid grid-cols-2 -mx-2">
+            {tools.map((tool, idx) => (
+              <div
+                key={tool.key}
+                className="p-2"
+                data-tile-index={idx}
+                onContextMenu={e => e.preventDefault()}
+                onClickCapture={e => {
+                  if (suppressClick.current) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    suppressClick.current = false;
+                  }
+                }}
+              >
+                <div
+                  className="fg-drag-tile"
+                  draggable={dragEnabled && !isCoarse}
+                  onDragStart={() => onDragStart(idx)}
+                  onDragOver={e => onDragOver(e, idx)}
+                  onDrop={() => onDrop(idx)}
+                  onDragEnd={onDragEnd}
+                  style={{
+                    opacity: dragSrc === idx ? 0.5 : 1,
+                    pointerEvents: touchActive && dragSrc === idx ? 'none' : undefined,
+                    transform: touchActive && dragSrc === idx ? 'scale(1.03)' : undefined,
+                  }}
+                >
+                  <Link to={tool.to} className={clsx('v2-tile', tool.key === 'workout' && 'v2-tile-primary')}>
+                    <span className="v2-tile-badge">
+                      <MaskIcon src={tool.icon} color="var(--v2-c-ink)" size={20} />
+                    </span>
+                    <div>
+                      <div className="v2-tile-t">{tool.title}</div>
+                      <div className="v2-tile-s mt-0.5">{tool.subtitle}</div>
+                    </div>
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="h-16" />
+        </div>
+
+        {/* Мини-плеер v2 */}
+        {playerEnabled && (
+          <div className="v2-player-bar">
+            <div className="v2-player" role="button" tabIndex={0}
+              onClick={() => navigate('/music')}
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') navigate('/music'); }}>
+              <span className="v2-cover">
+                <MaskIcon src={asset('icons/ic_music.svg')} color="var(--p-outline)" size={20} />
+              </span>
+              <div className="flex-1 min-w-0">
+                <div className="text-[14px] font-bold truncate" style={{ color: 'var(--color-text-main)' }}>
+                  {player.title || 'Выберите трек'}
+                </div>
+                <div className="text-[11.5px] truncate" style={{ color: 'var(--color-text-secondary)' }}>
+                  {player.subtitle || 'Откройте плеер'}
+                </div>
+              </div>
+              <button
+                onClick={e => { e.stopPropagation(); player.toggle(); }}
+                aria-label="Играть / пауза"
+                className="v2-playbtn"
+              >
+                <MaskIcon src={asset(player.playing ? 'icons/ic_pause.svg' : 'icons/ic_play.svg')} color="#fff" size={20} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {overlays}
+      </div>
+    );
+  }
+
   return (
     <div className="h-[100dvh] overflow-hidden flex flex-col" style={{ background: 'var(--color-bg)' }}>
       {/* Хедер — лимовый градиент (C), как на Android */}
@@ -553,81 +805,7 @@ export function HubPage() {
         </div>
       )}
 
-      {/* Диалог «Погода на неделю» — showWeatherWeekDialog() */}
-      {weatherOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-6"
-          onClick={() => setWeatherOpen(false)}>
-          <div className="w-full max-w-md rounded-[20px] p-5 max-h-[85vh] overflow-y-auto"
-            style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)' }}
-            onClick={e => e.stopPropagation()}>
-            <h3 className="text-[20px] font-bold mb-2" style={{ color: 'var(--p-on-labels)' }}>
-              Погода на неделю
-            </h3>
-            <div className="text-[15px] leading-normal whitespace-pre-line" style={{ color: 'var(--p-on-labels)' }}>
-              {week === null
-                ? 'Погода загружается…'
-                : week.length === 0
-                  ? 'Нет данных о погоде. Проверьте интернет и город.'
-                  : week.map((d, i) => `${dayLabel(d.date, i)}: ${weatherEmoji(d.code)} ${d.tMin}°…${d.tMax}°`).join('\n')}
-            </div>
-            <input
-              value={weatherCity}
-              onChange={e => setWeatherCity(e.target.value)}
-              placeholder="Красноярск"
-              className="mt-3 w-full px-3 py-3 rounded-xl border text-[15px]"
-              style={{ background: 'var(--p-labels)', borderColor: 'var(--p-outline)', color: 'var(--p-on-labels)' }}
-            />
-            <div className="flex justify-end gap-2 mt-4">
-              <button onClick={() => setWeatherOpen(false)}
-                className="px-4 py-2 rounded-xl border font-semibold text-[13px] uppercase tracking-wide"
-                style={{ borderColor: 'var(--p-outline)', color: 'var(--p-labels-text)' }}>
-                Отмена
-              </button>
-              <button onClick={applyWeatherCity}
-                className="px-4 py-2 rounded-xl border font-semibold text-[13px] uppercase tracking-wide"
-                style={{ borderColor: 'var(--p-outline)', color: 'var(--p-labels-text)' }}>
-                Обновить
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Диалог «До встречи!» — confirmFarewell() */}
-      {farewellOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-6"
-          onClick={() => setFarewellOpen(false)}>
-          <div className="w-full max-w-md rounded-2xl p-5"
-            style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)' }}
-            onClick={e => e.stopPropagation()}>
-            <h3 className="text-[18px] font-bold mb-2" style={{ color: 'var(--p-labels-text)' }}>
-              До встречи!
-            </h3>
-            <p className="text-[15px] leading-snug" style={{ color: 'var(--p-labels-text)' }}>
-              Спасибо за тренировку. Возвращайтесь за новыми рекордами!
-            </p>
-            <div className="flex gap-2 mt-4">
-              <button onClick={() => setFarewellOpen(false)}
-                className="flex-1 rounded-xl border font-semibold py-3"
-                style={{ borderColor: 'var(--p-outline)', color: 'var(--p-labels-text)' }}>
-                Остаться
-              </button>
-              <button onClick={exitApp}
-                className="flex-1 rounded-xl border font-semibold py-3"
-                style={{ background: 'var(--p-circle)', borderColor: 'var(--p-circle)', color: 'var(--p-on-circle)' }}>
-                Уйти
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {toast && (
-        <div className="fixed left-1/2 -translate-x-1/2 bottom-28 px-4 py-2 rounded-full text-[13px] font-medium z-50"
-          style={{ background: 'var(--p-labels)', color: 'var(--p-labels-text)', border: '1px solid var(--p-outline)' }}>
-          {toast}
-        </div>
-      )}
+      {overlays}
     </div>
   );
 }

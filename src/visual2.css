@@ -1,0 +1,939 @@
+/* ============================================================
+   FitGuide Web — «Вид 2.0» (превью).
+   Включается в Настройках: <html data-visual="v2">. Без флага
+   файл ни на что не влияет. Палитра владельца (--p-*) сохранена:
+   A — акцент (розовый контур), C — лайм, B — окна.
+   ============================================================ */
+
+/* ---------- 1. Токены: тёмная тема (основная) ---------- */
+html:root[data-visual="v2"] {
+  --color-bg: #090b0d;
+  --color-surface: #000000;
+  --color-text-main: #f1f4f3;
+  --color-text-secondary: #98a3a0;
+  --color-stroke: #1b2023;
+  --color-outline: #2a3236;
+  --color-surface-variant: #14181a;
+  color-scheme: dark;
+
+  --v2-surface-2: #14181a;
+  --v2-field: #0b0d0f;
+  --v2-hair: rgba(255, 255, 255, 0.08);
+  --v2-hair-strong: rgba(255, 255, 255, 0.16);
+  --v2-muted: #6f7a76;
+  --v2-a-soft: rgba(255, 0, 91, 0.14);
+  --v2-c-ink: #102000;
+  --v2-danger: #ff6b7a;
+  --v2-track: rgba(255, 255, 255, 0.10);
+  --v2-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  --v2-surface-grad: linear-gradient(180deg, #121516 0%, #020303 55%, #000 100%);
+  --v2-hero-bg: radial-gradient(120% 130% at 100% 0%, rgba(255, 0, 91, 0.22) 0%, rgba(255, 0, 91, 0) 48%),
+    linear-gradient(180deg, #141718 0%, #000 62%);
+  --v2-hero-border: rgba(255, 0, 91, 0.55);
+  --v2-hero-shadow: 0 18px 48px rgba(255, 0, 91, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --v2-field-ring: 0 0 0 3px rgba(255, 0, 91, 0.20);
+  --fg-topbar-ink: var(--color-text-main);
+  --fg-header-ink: var(--color-text-main);
+}
+
+/* Светлая тема: явная и системная */
+html:root[data-visual="v2"][data-theme="light"] {
+  --color-bg: #eef4f1;
+  --color-surface: #ffffff;
+  --color-text-main: #12171a;
+  --color-text-secondary: #5c6a64;
+  --color-stroke: #d9e4de;
+  --color-outline: #c7d5ce;
+  --color-surface-variant: #f3f8f5;
+  color-scheme: light;
+
+  --v2-surface-2: #f3f8f5;
+  --v2-field: #f4f8f6;
+  --v2-hair: rgba(16, 32, 24, 0.09);
+  --v2-hair-strong: rgba(16, 32, 24, 0.16);
+  --v2-muted: #8b9691;
+  --v2-a-soft: rgba(255, 0, 91, 0.08);
+  --v2-danger: #d64545;
+  --v2-track: rgba(16, 32, 24, 0.10);
+  --v2-shadow: 0 8px 20px rgba(15, 45, 35, 0.07);
+  --v2-surface-grad: linear-gradient(180deg, #ffffff 0%, #ffffff 100%);
+  --v2-hero-bg: linear-gradient(180deg, #ffffff 0%, #e6f6f2 100%);
+  --v2-hero-border: rgba(255, 0, 91, 0.5);
+  --v2-hero-shadow: 0 16px 38px rgba(18, 165, 148, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --v2-field-ring: 0 0 0 3px rgba(255, 0, 91, 0.12);
+}
+@media (prefers-color-scheme: light) {
+  html:root[data-visual="v2"]:not([data-theme]) {
+    --color-bg: #eef4f1;
+    --color-surface: #ffffff;
+    --color-text-main: #12171a;
+    --color-text-secondary: #5c6a64;
+    --color-stroke: #d9e4de;
+    --color-outline: #c7d5ce;
+    --color-surface-variant: #f3f8f5;
+    color-scheme: light;
+
+    --v2-surface-2: #f3f8f5;
+    --v2-field: #f4f8f6;
+    --v2-hair: rgba(16, 32, 24, 0.09);
+    --v2-hair-strong: rgba(16, 32, 24, 0.16);
+    --v2-muted: #8b9691;
+    --v2-a-soft: rgba(255, 0, 91, 0.08);
+    --v2-danger: #d64545;
+    --v2-track: rgba(16, 32, 24, 0.10);
+    --v2-shadow: 0 8px 20px rgba(15, 45, 35, 0.07);
+    --v2-surface-grad: linear-gradient(180deg, #ffffff 0%, #ffffff 100%);
+    --v2-hero-bg: linear-gradient(180deg, #ffffff 0%, #e6f6f2 100%);
+    --v2-hero-border: rgba(255, 0, 91, 0.5);
+    --v2-hero-shadow: 0 16px 38px rgba(18, 165, 148, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    --v2-field-ring: 0 0 0 3px rgba(255, 0, 91, 0.12);
+  }
+}
+
+/* ---------- 2. Базовые компоненты под v2 ---------- */
+
+/* Верхняя панель внутренних экранов: плоская, без лаймового градиента */
+html:root[data-visual="v2"] .fg-topbar {
+  background: var(--color-bg);
+  box-shadow: none;
+}
+html:root[data-visual="v2"] .fg-topbar-title {
+  color: var(--color-text-main);
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+html:root[data-visual="v2"] .fg-topbar-sub { color: var(--color-text-secondary); }
+
+/* Кнопки */
+html:root[data-visual="v2"] .fg-btn {
+  text-transform: none;
+  letter-spacing: 0;
+  border-radius: 15px;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+html:root[data-visual="v2"] .fg-btn-primary {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--p-outline) 78%, #fff) 0%,
+    var(--p-outline) 55%,
+    color-mix(in srgb, var(--p-outline) 82%, #000) 100%);
+  border: 1px solid transparent;
+  color: #fff;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--p-outline) 30%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+html:root[data-visual="v2"] .fg-btn-ghost {
+  background: transparent;
+  border: 1px solid var(--v2-hair-strong);
+  color: var(--color-text-main);
+}
+
+/* Чипы */
+html:root[data-visual="v2"] .fg-chip,
+html:root[data-visual="v2"] .fg-wk-chip,
+html:root[data-visual="v2"] .fg-pchip {
+  border: 1px solid var(--v2-hair-strong);
+  background: transparent;
+  color: var(--color-text-main);
+  font-size: 13px;
+  font-weight: 600;
+}
+html:root[data-visual="v2"] .fg-chip-on,
+html:root[data-visual="v2"] .fg-wk-chip-on {
+  background: var(--p-circle);
+  border-color: transparent;
+  color: var(--v2-c-ink);
+  font-weight: 700;
+}
+
+/* Поля ввода */
+html:root[data-visual="v2"] .fg-input {
+  border: 1px solid var(--v2-hair);
+  border-radius: 16px;
+  background: var(--v2-field);
+  color: var(--color-text-main);
+}
+html:root[data-visual="v2"] .fg-input:focus,
+html:root[data-visual="v2"] .fg-field:focus {
+  border-color: var(--p-outline);
+  box-shadow: var(--v2-field-ring);
+}
+
+/* Плитки и кружки других хабов (Программы, Питание, Атлас…) */
+html:root[data-visual="v2"] .fg-tile {
+  background: var(--v2-surface-grad);
+  border: 1px solid var(--v2-hair);
+  border-radius: 20px;
+  box-shadow: var(--v2-shadow);
+}
+html:root[data-visual="v2"] .fg-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  background: var(--p-circle);
+}
+html:root[data-visual="v2"] .fg-circle > span {
+  width: 20px !important;
+  height: 20px !important;
+  background-color: var(--v2-c-ink) !important;
+}
+html:root[data-visual="v2"] .fg-hubcard {
+  background: var(--v2-surface-grad) !important;
+  border: 1px solid var(--v2-hair) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--v2-shadow);
+}
+html:root[data-visual="v2"] .fg-hubcard > span:first-child {
+  border-radius: 13px !important;
+  background: var(--p-circle) !important;
+}
+html:root[data-visual="v2"] .fg-hubcard > span:first-child > span {
+  background-color: var(--v2-c-ink) !important;
+}
+html:root[data-visual="v2"] .fg-hubcard > span:nth-child(2) > span:first-child {
+  color: var(--color-text-main) !important;
+}
+
+/* Мини-плеер */
+html:root[data-visual="v2"] .fg-miniplayer {
+  background: var(--v2-surface-grad);
+  border: 1px solid var(--v2-hair);
+  border-radius: 20px;
+  box-shadow: var(--v2-shadow);
+}
+
+/* Карточки настроек */
+html:root[data-visual="v2"] .fg-settings-card {
+  background: var(--v2-surface-grad) !important;
+  border: 1px solid var(--v2-hair) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--v2-shadow);
+}
+
+/* ---------- 3. Экран тренировки ---------- */
+html:root[data-visual="v2"] .fg-wk-main,
+html:root[data-visual="v2"] .fg-wk-accent {
+  height: 54px;
+  border-radius: 15px;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--p-outline) 78%, #fff) 0%,
+    var(--p-outline) 55%,
+    color-mix(in srgb, var(--p-outline) 82%, #000) 100%);
+  color: #fff;
+  font-size: 15.5px;
+  font-weight: 700;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--p-outline) 30%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+html:root[data-visual="v2"] .fg-wk-outline {
+  border: 1px solid var(--v2-hair-strong);
+  border-radius: 13px;
+  background: transparent;
+  color: var(--color-text-main);
+  font-weight: 700;
+}
+html:root[data-visual="v2"] .fg-wk-outline-sm { font-size: 13px; }
+html:root[data-visual="v2"] .fg-wk-ghost { color: var(--color-text-secondary); }
+
+/* Поля «Подходы / Повторы / Вес»: карточка-поле с подписью сверху */
+html:root[data-visual="v2"] .fg-wk-field {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: center;
+  gap: 2px;
+  background: var(--v2-field);
+  border: 1px solid var(--v2-hair);
+  border-radius: 16px;
+  padding: 9px 4px;
+  text-align: center;
+  min-width: 0;
+  box-shadow: none;
+}
+html:root[data-visual="v2"] .fg-wk-field > span {
+  position: static;
+  padding: 0;
+  background: transparent;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  line-height: 1.2;
+  pointer-events: none;
+}
+html:root[data-visual="v2"] .fg-wk-field:focus-within {
+  border-color: var(--p-outline);
+  box-shadow: var(--v2-field-ring);
+}
+html:root[data-visual="v2"] .fg-wk-field:focus-within > span { color: var(--p-outline); }
+html:root[data-visual="v2"] .fg-wk-input {
+  border: 0 !important;
+  background: transparent !important;
+  border-radius: 0;
+  padding: 2px 0;
+  font-size: 22px !important;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-text-main);
+  box-shadow: none !important;
+}
+
+/* Полосы прогресса */
+html:root[data-visual="v2"] .fg-wk-bar {
+  height: 6px;
+  background: var(--v2-track);
+}
+html:root[data-visual="v2"] .fg-wk-bar::before { display: none; }
+html:root[data-visual="v2"] .fg-wk-bar > i {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--p-circle) 60%, #000), var(--p-circle));
+}
+
+/* Поля в модалках тренировки */
+html:root[data-visual="v2"] .fg-wk-modal-input {
+  border: 1px solid var(--v2-hair);
+  border-radius: 16px;
+  background: var(--v2-field);
+  color: var(--color-text-main);
+}
+html:root[data-visual="v2"] .fg-wk-modal-input:focus {
+  border-color: var(--p-outline);
+  box-shadow: var(--v2-field-ring);
+}
+
+/* ---------- 4. Карточки и элементы v2-экранов ---------- */
+html:root[data-visual="v2"] .v2-card {
+  background: var(--v2-surface-grad);
+  border: 1px solid var(--v2-hair);
+  border-radius: 22px;
+  padding: 16px;
+  position: relative;
+  box-shadow: var(--v2-shadow);
+  color: var(--color-text-main);
+}
+html:root[data-visual="v2"] .v2-card-hero {
+  background: var(--v2-hero-bg);
+  border-color: var(--v2-hero-border);
+  box-shadow: var(--v2-hero-shadow);
+}
+html:root[data-visual="v2"] .v2-card-draft {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--p-outline) 45%, transparent);
+}
+html:root[data-visual="v2"] .v2-kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+html:root[data-visual="v2"] .v2-kicker-a { color: var(--p-outline); }
+html:root[data-visual="v2"] .v2-muted {
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* Шапка-бренд и круглые кнопки */
+html:root[data-visual="v2"] .v2-brand {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-text-main);
+  line-height: 1.2;
+}
+html:root[data-visual="v2"] .v2-brand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--p-circle);
+  display: inline-block;
+  margin-top: 6px;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--p-circle) 55%, transparent);
+}
+html:root[data-visual="v2"] .v2-iconbtn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--v2-hair);
+  background: var(--v2-surface-2);
+  color: var(--color-text-main);
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+}
+html:root[data-visual="v2"] .v2-iconbtn:active { filter: brightness(1.15); }
+
+/* Главная */
+html:root[data-visual="v2"] .v2-clock {
+  font-size: 46px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--color-text-main);
+  font-variant-numeric: tabular-nums;
+}
+html:root[data-visual="v2"] .v2-date { font-size: 13px; color: var(--color-text-secondary); margin-top: 6px; }
+html:root[data-visual="v2"] .v2-weather {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-text-main);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+html:root[data-visual="v2"] .v2-city { font-size: 11.5px; color: var(--color-text-secondary); margin-top: 2px; }
+html:root[data-visual="v2"] .v2-wd-label { font-size: 10.5px; color: var(--v2-muted); font-weight: 600; }
+html:root[data-visual="v2"] .v2-wd-label-on { color: var(--color-text-main); }
+html:root[data-visual="v2"] .v2-wd-num {
+  font-size: 13px;
+  font-weight: 600;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--color-text-main);
+  font-variant-numeric: tabular-nums;
+}
+html:root[data-visual="v2"] .v2-wd-today {
+  background: var(--p-circle);
+  color: var(--v2-c-ink);
+  font-weight: 700;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--p-circle) 25%, transparent);
+}
+html:root[data-visual="v2"] .v2-wd-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--p-circle);
+  margin-top: 2px;
+}
+html:root[data-visual="v2"] .v2-water-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  background: var(--v2-a-soft);
+  color: var(--p-outline);
+  flex: 0 0 38px;
+}
+html:root[data-visual="v2"] .v2-pillbtn {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--p-outline) 45%, transparent);
+  background: var(--v2-a-soft);
+  color: var(--p-outline);
+  font-weight: 700;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+html:root[data-visual="v2"] .v2-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--v2-track);
+  overflow: hidden;
+}
+html:root[data-visual="v2"] .v2-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--p-circle) 60%, #000), var(--p-circle));
+}
+html:root[data-visual="v2"] .v2-bar-pink > i {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--p-outline) 70%, #000), var(--p-outline));
+}
+html:root[data-visual="v2"] .v2-tile {
+  text-align: left;
+  background: var(--v2-surface-grad);
+  border: 1px solid var(--v2-hair);
+  border-radius: 20px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 104px;
+  color: var(--color-text-main);
+  box-shadow: var(--v2-shadow);
+}
+html:root[data-visual="v2"] .v2-tile-primary {
+  border-color: color-mix(in srgb, var(--p-outline) 55%, transparent);
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--p-outline) 12%, transparent);
+}
+html:root[data-visual="v2"] .v2-tile-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--p-circle);
+  color: var(--v2-c-ink);
+}
+html:root[data-visual="v2"] .v2-tile-t { font-size: 14px; font-weight: 700; line-height: 1.15; letter-spacing: -0.005em; }
+html:root[data-visual="v2"] .v2-tile-s { font-size: 11.5px; color: var(--color-text-secondary); line-height: 1.3; }
+
+/* Тренер */
+html:root[data-visual="v2"] .v2-app-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  color: var(--color-text-main);
+}
+html:root[data-visual="v2"] .v2-chip-lime,
+html:root[data-visual="v2"] .v2-chip-ghost,
+html:root[data-visual="v2"] .v2-chip-pink {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+html:root[data-visual="v2"] .v2-chip-lime { background: var(--p-circle); color: var(--v2-c-ink); }
+html:root[data-visual="v2"] .v2-chip-ghost { border: 1px solid var(--v2-hair-strong); color: var(--color-text-secondary); }
+html:root[data-visual="v2"] .v2-chip-pink {
+  color: var(--p-outline);
+  border: 1px solid color-mix(in srgb, var(--p-outline) 40%, transparent);
+  background: var(--v2-a-soft);
+}
+html:root[data-visual="v2"] .v2-prog-name { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; color: var(--color-text-main); }
+html:root[data-visual="v2"] .v2-prog-sub { font-size: 12px; color: var(--color-text-secondary); margin-top: 3px; line-height: 1.4; }
+html:root[data-visual="v2"] .v2-hero-day {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  color: var(--color-text-main);
+}
+html:root[data-visual="v2"] .v2-btn-primary,
+html:root[data-visual="v2"] .v2-btn-ghost {
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+  border-radius: 15px;
+  height: 48px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  cursor: pointer;
+}
+html:root[data-visual="v2"] .v2-btn-primary {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--p-outline) 78%, #fff) 0%,
+    var(--p-outline) 55%,
+    color-mix(in srgb, var(--p-outline) 82%, #000) 100%);
+  color: #fff;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--p-outline) 30%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+html:root[data-visual="v2"] .v2-btn-primary:active { filter: brightness(0.94); }
+html:root[data-visual="v2"] .v2-btn-ghost {
+  background: transparent;
+  border: 1px solid var(--v2-hair-strong);
+  color: var(--color-text-main);
+}
+html:root[data-visual="v2"] .v2-btn-link-danger {
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: 650;
+  font-size: 13px;
+  color: var(--v2-danger);
+  padding: 6px 2px;
+  white-space: nowrap;
+}
+html:root[data-visual="v2"] .v2-sec {
+  margin-top: 22px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+html:root[data-visual="v2"] .v2-coach-btn,
+html:root[data-visual="v2"] .fg-coach-btn {
+  background: transparent !important;
+  border: 1px solid var(--v2-hair-strong) !important;
+  border-radius: 15px !important;
+  color: var(--color-text-main) !important;
+  font-weight: 700;
+  min-height: 46px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+html:root[data-visual="v2"] .v2-coach-btn:active,
+html:root[data-visual="v2"] .fg-coach-btn:active { background: var(--v2-surface-2) !important; }
+html:root[data-visual="v2"] .fg-coach-sec {
+  margin-top: 22px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary) !important;
+}
+html:root[data-visual="v2"] .v2-card > .fg-coach-sec:first-child { margin-top: 0; }
+
+/* Тренировка: чип таймера, чипы подходов */
+html:root[data-visual="v2"] .v2-timer-chip {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--v2-hair-strong);
+  color: var(--color-text-main);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+html:root[data-visual="v2"] .v2-timer-chip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--p-circle);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--p-circle) 60%, transparent);
+}
+html:root[data-visual="v2"] .v2-set-chip {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--v2-hair-strong);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+}
+html:root[data-visual="v2"] .v2-set-chip-done {
+  color: var(--color-text-main);
+  background: var(--v2-surface-2);
+  border-color: var(--v2-hair);
+}
+html:root[data-visual="v2"] .v2-set-chip-done b { color: var(--p-circle); font-weight: 700; }
+html:root[data-visual="v2"] .v2-set-chip-active {
+  background: var(--p-outline);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--p-outline) 32%, transparent);
+}
+
+/* ---------- 5. Загрузочный экран ---------- */
+html:root[data-visual="v2"] .v2-splash {
+  background: var(--v2-hero-bg);
+  overflow: hidden;
+}
+html:root[data-visual="v2"] .v2-splash-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 46% at 50% 6%, var(--v2-a-soft) 0%, transparent 72%);
+  pointer-events: none;
+}
+html:root[data-visual="v2"] .v2-splash-head {
+  position: relative;
+  padding: calc(46px + env(safe-area-inset-top, 0px)) 28px 0;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+html:root[data-visual="v2"] .v2-splash-greet {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  color: var(--color-text-main);
+}
+html:root[data-visual="v2"] .v2-splash-name { font-size: 18px; color: var(--color-text-secondary); margin-top: 4px; }
+html:root[data-visual="v2"] .v2-splash-quote {
+  font-size: 14.5px;
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+  margin: 14px 0 0;
+  max-width: 88%;
+}
+html:root[data-visual="v2"] .v2-splash-clock { position: relative; margin: 24px auto 0; width: 164px; height: 164px; }
+html:root[data-visual="v2"] .v2-splash-clock svg { width: 164px; height: 164px; display: block; }
+html:root[data-visual="v2"] .v2-splash-bar-wrap {
+  position: absolute;
+  left: 34px;
+  right: 34px;
+  bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+}
+html:root[data-visual="v2"] .v2-splash-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--v2-track);
+  position: relative;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--v2-hair);
+}
+html:root[data-visual="v2"] .v2-splash-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-text-main);
+}
+html:root[data-visual="v2"] .v2-splash-runner {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--p-circle);
+  box-shadow: 0 0 0 3px var(--color-bg), 0 0 14px color-mix(in srgb, var(--p-circle) 70%, transparent);
+}
+html:root[data-visual="v2"] .v2-splash-start {
+  position: absolute;
+  left: 50%;
+  bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+  width: 220px;
+  height: 54px;
+  margin-left: -110px;
+  border-radius: 17px;
+  background: var(--p-circle);
+  color: var(--v2-c-ink);
+  font-weight: 800;
+  font-size: 15.5px;
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--p-circle) 25%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  transition: opacity 350ms ease-out, transform 350ms ease-out;
+}
+html:root[data-visual="v2"] .v2-splash-ver {
+  position: absolute;
+  left: 14px;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  font-size: 10.5px;
+  color: var(--v2-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 6. Главная: каркас v2 ---------- */
+html:root[data-visual="v2"] .v2-appbar {
+  flex: 0 0 auto;
+  padding: 4px 16px 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+html:root[data-visual="v2"] .v2-content {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+html:root[data-visual="v2"] .v2-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  margin-top: 16px;
+}
+html:root[data-visual="v2"] .v2-wd {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+html:root[data-visual="v2"] .v2-tile { text-decoration: none; }
+html:root[data-visual="v2"] .v2-player-bar {
+  position: relative;
+  z-index: 30;
+  padding: 6px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, var(--color-bg) 72%, transparent);
+}
+html:root[data-visual="v2"] .v2-player {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--v2-surface-grad);
+  border: 1px solid var(--v2-hair);
+  border-radius: 20px;
+  padding: 10px 12px;
+  box-shadow: var(--v2-shadow);
+  cursor: pointer;
+}
+html:root[data-visual="v2"] .v2-cover {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--v2-surface-2);
+  border: 1px solid var(--v2-hair);
+  display: grid;
+  place-items: center;
+  color: var(--p-outline);
+  flex: 0 0 42px;
+}
+html:root[data-visual="v2"] .v2-playbtn {
+  margin-left: auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--p-outline);
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(255, 0, 91, 0.3);
+  flex: 0 0 40px;
+  border: 0;
+}
+
+/* ---------- 7. Тренер и безопасные зоны v2-шапки ---------- */
+html:root[data-visual="v2"] .v2-appbar.safe-top { padding-top: env(safe-area-inset-top, 0px); }
+html:root[data-visual="v2"] .v2-appbar.safe-top-1 { padding-top: calc(env(safe-area-inset-top, 0px) + 4px); }
+html:root[data-visual="v2"] .v2-coach-head { padding: 2px 2px 0; }
+html:root[data-visual="v2"] .v2-prog-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+html:root[data-visual="v2"] .v2-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+html:root[data-visual="v2"] .v2-draft-clock {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--p-outline);
+}
+html:root[data-visual="v2"] .v2-draft-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin-top: 6px;
+  color: var(--color-text-main);
+}
+html:root[data-visual="v2"] .v2-draft-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+  margin-top: 14px;
+}
+html:root[data-visual="v2"] .v2-btn-sm {
+  height: 40px;
+  font-size: 13px;
+  border-radius: 13px;
+  padding: 0 14px;
+}
+html:root[data-visual="v2"] .v2-fold {
+  border: 1px solid var(--v2-hair);
+  border-radius: 18px;
+  background: var(--v2-surface-grad);
+  color: var(--color-text-secondary);
+  box-shadow: var(--v2-shadow);
+}
+html:root[data-visual="v2"] .v2-fold > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+html:root[data-visual="v2"] .v2-fold > summary::-webkit-details-marker { display: none; }
+html:root[data-visual="v2"] .v2-fold > summary svg { transition: transform 160ms ease; }
+html:root[data-visual="v2"] .v2-fold[open] > summary svg { transform: rotate(90deg); }
+html:root[data-visual="v2"] .v2-fold-body {
+  padding: 0 16px 14px;
+}
+html:root[data-visual="v2"] .v2-card p { margin: 0; }
+
+/* ---------- 8. Тренировка: карточка полей, чипы подходов, отдых ---------- */
+html:root[data-visual="v2"] .v2-ex-head { margin-top: 4px; }
+html:root[data-visual="v2"] .v2-ex-head h2 {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  margin: 6px 0 0;
+  color: var(--color-text-main);
+}
+html:root[data-visual="v2"] .v2-wk-inputs {
+  background: var(--v2-surface-grad);
+  border: 1px solid var(--v2-hair);
+  border-radius: 22px;
+  padding: 12px;
+  box-shadow: var(--v2-shadow);
+  gap: 10px;
+}
+html:root[data-visual="v2"] .v2-set-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+html:root[data-visual="v2"] .v2-rest {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+html:root[data-visual="v2"] .v2-ring {
+  width: 52px;
+  height: 52px;
+  position: relative;
+  flex: 0 0 52px;
+}
+html:root[data-visual="v2"] .v2-ring svg {
+  width: 52px;
+  height: 52px;
+  transform: rotate(-90deg);
+  display: block;
+}
+html:root[data-visual="v2"] .v2-ring-val {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-main);
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+html:root[data-visual="v2"] .v2-btn-link {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--color-text-secondary);
+}
+
+/* ---------- 9. Тренер: готовность, акцентный текст в светлой теме ---------- */
+html:root[data-visual="v2"] .v2-ready-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+html:root[data-visual="v2"][data-theme="light"] .fg-line-accent { color: #4c8a00 !important; }
+@media (prefers-color-scheme: light) {
+  html:root[data-visual="v2"]:not([data-theme]) .fg-line-accent { color: #4c8a00 !important; }
+}

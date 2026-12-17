@@ -34,6 +34,7 @@ import {
 } from '../core/redFlags';
 import { ReplaceExercisePicker } from './progress/common';
 import type { Session, SessionItem, Slot, Program, Exercise } from '../data/types';
+import { useV2 } from '../core/visual2';
 
 const FEELS = [
   { v: 1 as const, label: 'До отказа' },
@@ -254,6 +255,7 @@ function lineOf(it: SessionItem, slot?: Slot): string {
 export function WorkoutPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const v2 = useV2();
   const coach = useCoachStore();
   const { programs, getById, save: savePrograms } = useProgramsStore();
   const oneRm = useOneRmStore();
@@ -1059,6 +1061,25 @@ export function WorkoutPage() {
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg)' }}>
       {/* ---------- Шапка ---------- */}
+      {v2 ? (
+        <div className="v2-appbar safe-top-1">
+          <button onClick={() => setExitOpen(true)} className="v2-iconbtn" aria-label="Назад">
+            <ChevronLeft size={20} />
+          </button>
+          <div className="flex-1 min-w-0">
+            <div className="v2-app-title truncate">{dayTitle || 'Тренировка'}</div>
+            <div className="text-[11.5px] truncate" style={{ color: 'var(--color-text-secondary)' }}>
+              {program ? program.name : 'Тренировка'}
+            </div>
+          </div>
+          <span className="v2-timer-chip"><i /><span className="tabular-nums">{fmt(elapsed)}</span></span>
+          <button onClick={() => setFinishOpen(true)} className="v2-iconbtn" aria-label="Завершить тренировку">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m5 12.5 4.5 4.5L19 7.5" />
+            </svg>
+          </button>
+        </div>
+      ) : (
       <div className="flex items-center px-2 safe-top-1">
         <button onClick={() => setExitOpen(true)} className="w-12 h-12 flex items-center justify-center rounded-full active:bg-black/5"
           aria-label="Назад">
@@ -1075,9 +1096,38 @@ export function WorkoutPage() {
           Завершить
         </button>
       </div>
+      )}
 
       {/* ---------- Тело ---------- */}
-      <div className="flex-1 overflow-y-auto px-6 pb-8">
+      <div className={v2 ? 'flex-1 overflow-y-auto px-4 pb-8' : 'flex-1 overflow-y-auto px-6 pb-8'}>
+        {v2 ? (
+          <>
+            {checkin && delta !== 0 && (
+              <div className="text-[12px] py-1" style={{ color: 'var(--v2-danger)' }}>
+                Разгрузка или низкая готовность: вес и объём скорректированы.
+              </div>
+            )}
+            <div className="v2-ex-head">
+              <div className="v2-kicker">Упражнение {idx + 1} из {session.items.length}</div>
+              <h2>{curItem.exercise}</h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 mt-2.5">
+              <button onClick={() => setHintOpen(true)} className="v2-chip-ghost">
+                <Play size={12} /> Техника · видео
+              </button>
+              {oneRmValue > 0 && (
+                <span className="v2-chip-ghost tabular-nums">1ПМ ≈ {fmtKg(oneRmValue)} кг</span>
+              )}
+              <button onClick={() => setSwapOpen(true)} className="v2-chip-ghost">Заменить упражнение</button>
+              {!cardio && (
+                <button onClick={() => setWeightsOpen(true)} className="v2-chip-ghost">Рабочие веса от 1ПМ</button>
+              )}
+            </div>
+            {warmup && <div className="v2-muted" style={{ marginTop: 8 }}>{warmup}</div>}
+            {nextPreview && <div className="v2-muted" style={{ marginTop: 6 }}>{nextPreview}</div>}
+          </>
+        ) : (
+        <>
         {/* Прогресс всей тренировки: тонкая полоса вместо дубля счётчика подходов. */}
         <div className="pt-3.5">
           <div className="fg-wk-bar" role="progressbar" aria-valuemin={0} aria-valuemax={totalSets}
@@ -1132,12 +1182,14 @@ export function WorkoutPage() {
             </button>
           )}
         </div>
+        </>
+        )}
 
         {/* Подходы / Повторы / Вес. Форма ловит клавишу «готово» на
             числовой клавиатуре: IME-действие отправляет форму, onSubmit
             снимает фокус и прячет клавиатуру (как в APK). */}
         <form
-          className={`grid ${timeMode && loadMode && speedMode ? 'grid-cols-4' : (timeMode && !speedMode ? 'grid-cols-2' : 'grid-cols-3')} gap-2 mt-[18px]`}
+          className={`grid ${timeMode && loadMode && speedMode ? 'grid-cols-4' : (timeMode && !speedMode ? 'grid-cols-2' : 'grid-cols-3')} gap-2 mt-[18px]${v2 ? ' v2-wk-inputs' : ''}`}
           onSubmit={e => {
             e.preventDefault();
             (document.activeElement as HTMLElement | null)?.blur();
@@ -1219,9 +1271,31 @@ export function WorkoutPage() {
           )}
         </form>
 
-        <div className="text-center pt-[18px] text-[17px] font-bold" style={{ color: 'var(--color-text-main)' }}>
-          Подход {doneSets} из {targetSets}
-        </div>
+        {v2 && (
+          <div className="v2-set-chips mt-4">
+            {Array.from({ length: Math.max(1, targetSets) }, (_, i) => {
+              const n = i + 1;
+              const isDone = n <= doneSets;
+              const isActive = n === doneSets + 1 && restEnd === null;
+              return (
+                <span key={n} className={clsx('v2-set-chip', isDone && 'v2-set-chip-done', isActive && 'v2-set-chip-active')}>
+                  {isDone && (
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m5 12.5 4.5 4.5L19 7.5" />
+                    </svg>
+                  )}
+                  {n}{isDone && !cardio ? ` · ${curItem.reps}×${fmtKg(curItem.weightKg)}` : ''}
+                </span>
+              );
+            })}
+          </div>
+        )}
+
+        {!v2 && (
+          <div className="text-center pt-[18px] text-[17px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+            Подход {doneSets} из {targetSets}
+          </div>
+        )}
 
         {/* Кнопка подхода / оценка */}
         {!awaitingFeel && restEnd === null && (
@@ -1264,7 +1338,36 @@ export function WorkoutPage() {
         {/* Отдых. Цифры — кнопка (как tvWkTimer в APK): тап открывает «Свой
             отдых». Без выделения текста: на iPhone долгое нажатие иначе
             показывает системное меню «Найти в Google». */}
-        {restEnd !== null && (
+        {restEnd !== null && (v2 ? (
+          <>
+            <section className="v2-card v2-rest mt-4">
+              <div className="v2-ring">
+                <svg viewBox="0 0 52 52" aria-hidden="true">
+                  <circle cx="26" cy="26" r="21" fill="none" stroke="var(--v2-track)" strokeWidth="5" />
+                  <circle cx="26" cy="26" r="21" fill="none" stroke="var(--p-circle)" strokeWidth="5" strokeLinecap="round"
+                    strokeDasharray="131.9" strokeDashoffset={131.9 * (1 - restFrac)} />
+                </svg>
+                <button type="button" onClick={changeRest} aria-label="Изменить время отдыха" className="v2-ring-val">
+                  {fmt(restLeft)}
+                </button>
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[14px] font-bold" style={{ color: 'var(--color-text-main)' }}>Отдых</div>
+                <div className="text-[11.5px]" style={{ color: 'var(--color-text-secondary)' }}>
+                  {restPaused ? 'пауза' : 'до следующего подхода'}
+                </div>
+                <div className="flex flex-wrap gap-3 mt-1.5">
+                  <button onClick={() => setRestPaused(p => !p)} className="v2-btn-link">{restPaused ? 'Продолжить' : 'Пауза'}</button>
+                  <button onClick={changeRest} className="v2-btn-link">Свой отдых</button>
+                </div>
+              </div>
+              <button onClick={skipRest} className="v2-btn-ghost v2-btn-sm" style={{ width: 'auto', padding: '0 14px' }}>
+                Пропустить
+              </button>
+            </section>
+            {restNextLine && <div className="v2-muted text-center" style={{ marginTop: 8 }}>{restNextLine}</div>}
+          </>
+        ) : (
           <div className="mt-4 flex flex-col items-center fg-no-select">
             <div className="text-[14px]" style={{ color: 'var(--color-text-secondary)' }}>Отдых</div>
             <button type="button" onClick={changeRest} aria-label="Изменить время отдыха"
@@ -1292,7 +1395,7 @@ export function WorkoutPage() {
               </button>
             </div>
           </div>
-        )}
+        ))}
 
         {/* Калории — только когда тренировка уже началась, как shot.started */}
         {started && (
