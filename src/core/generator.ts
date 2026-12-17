@@ -130,6 +130,9 @@ function sFix(group: string, priority: string, role: string, keys: string, ban: 
 /** Матрица: дни/неделю → классический шаблон. Сила меняет схемы, не титулы. */
 function buildTemplate(days: number, type: string, power: boolean): Template {
   if (type === TYPE_FULLBODY) {
+    // Три дня — три разных тренировки. Раньше было A/B/A: третий день повторял
+    // первый, а тренер склеивал одинаковые титулы и показывал 2 дня из 3.
+    if (days === 3) return { id: 'fullbody_ab', titles: ['Полное тело A', 'Полное тело B', 'Полное тело C'] };
     return { id: 'fullbody_ab', titles: cycle(days, 'Полное тело A', 'Полное тело B') };
   }
   if (type === TYPE_CIRCUIT) {
@@ -140,7 +143,7 @@ function buildTemplate(days: number, type: string, power: boolean): Template {
       return { id: 'fullbody_ab', titles: ['Полное тело A', 'Полное тело B'] };
     case 3:
       if (type === TYPE_SPLIT) return { id: 'bro3', titles: ['Грудь', 'Спина', 'Ноги'] };
-      return { id: 'fullbody_ab', titles: ['Полное тело A', 'Полное тело B', 'Полное тело A'] };
+      return { id: 'fullbody_ab', titles: ['Полное тело A', 'Полное тело B', 'Полное тело C'] };
     case 4:
       if (power) {
         return { id: 'phul', titles: ['Верх · сила', 'Низ · сила', 'Верх · объём', 'Низ · объём'] };
@@ -353,8 +356,10 @@ function isIsoGroup(group: string): boolean {
 function basePlanForDay(dayTitle: string, female: boolean, strengthB: boolean): Spec[] {
   const t = dayTitle;
   const variantB = t.includes('B') || t.includes('объём');
-  if (t.includes('Круговая')) return circuitPlan(variantB);
+  const variantC = t.includes('C');
+  if (t.includes('Круговая')) return circuitPlan(variantB, female);
   if (t.includes('Полное тело')) {
+    if (variantC) return fullbodyC(female);
     if (variantB) return strengthB ? fullbodyBStrength(female) : fullbodyB(female);
     return fullbodyA(female);
   }
@@ -385,14 +390,35 @@ function basePlanForDay(dayTitle: string, female: boolean, strengthB: boolean): 
   ];
 }
 
-function circuitPlan(variantB: boolean): Spec[] {
+function circuitPlan(variantB: boolean, female = false): Spec[] {
   if (variantB) {
+    if (female) {
+      // Женская круговая: ягодицы и задняя поверхность бедра в каждом круге.
+      return [
+        s('Широчайшие', 'row', ROLE_SECONDARY, 'блок;подтягиван', ''),
+        s('Квадрицепс', 'squat', ROLE_MAIN, 'присед;выпад', ''),
+        s('Ягодицы', 'hinge', ROLE_SECONDARY, 'мост;выпад;хип-траст', ''),
+        s('Плечи', 'press', ROLE_SECONDARY, 'жим;махи', ''),
+        s('Бицепс бедра', 'hinge', ROLE_SECONDARY, 'румын;сгибан', ''),
+        s('Трицепс', 'iso', ROLE_ISOLATION, '', ''),
+      ];
+    }
     return [
       s('Широчайшие', 'row', ROLE_SECONDARY, 'блок;подтягиван', ''),
       s('Квадрицепс', 'squat', ROLE_MAIN, 'присед;выпад', ''),
       s('Трицепс', 'iso', ROLE_ISOLATION, '', ''),
       s('Плечи', 'press', ROLE_SECONDARY, 'жим;махи', ''),
       s('Икры', 'calf', ROLE_ISOLATION, 'носк', ''),
+      s('Бицепс', 'curl', ROLE_ISOLATION, 'сгибан', ''),
+    ];
+  }
+  if (female) {
+    return [
+      s('Квадрицепс', 'squat', ROLE_MAIN, 'присед;выпад', ''),
+      s('Ягодицы', 'hinge', ROLE_SECONDARY, 'мост;выпад;хип-траст', ''),
+      s('Грудь', 'bench', ROLE_MAIN, 'жим;отжиман', ''),
+      s('Широчайшие', 'row', ROLE_SECONDARY, 'тяга;блок', ''),
+      s('Бицепс бедра', 'hinge', ROLE_SECONDARY, 'румын;сгибан', ''),
       s('Бицепс', 'curl', ROLE_ISOLATION, 'сгибан', ''),
     ];
   }
@@ -463,6 +489,28 @@ function fullbodyBStrength(female: boolean): Spec[] {
     s('Бицепс бедра', 'hinge', ROLE_SECONDARY, 'румын;сгибан', 'гипер'),
     s('Бицепс', 'curl', ROLE_ISOLATION, 'сгибан;молот', ''),
   );
+  return plan;
+}
+
+/**
+ * Третий день 3-дневного фулбоди: не копия A, а шарнир + верх + добивка.
+ * У женщин ягодицы идут вторым шарниром, у мужчин — прямая работа на трицепс;
+ * пресс закрывает день у всех. Длина ровно 7 слотов — влезает в лимит дня.
+ */
+function fullbodyC(female: boolean): Spec[] {
+  const plan: Spec[] = [
+    s('Бицепс бедра', 'hinge', ROLE_MAIN, 'румын;станов;сгибан', 'гипер'),
+    s('Грудь', 'bench', ROLE_MAIN, 'наклон', 'вниз;обратным'),
+    s('Широчайшие', 'row', ROLE_MAIN, 'наклон', 'блок;подтягиван;пуловер'),
+    s('Плечи', 'press', ROLE_SECONDARY, 'сидя;стоя', 'махи;развед'),
+    s('Квадрицепс', 'squat', ROLE_SECONDARY, 'выпад;болгар;присед', 'фронт;гакк'),
+  ];
+  if (female) {
+    plan.push(s('Ягодицы', 'hinge', ROLE_SECONDARY, 'мост;выпад;хип-траст', ''));
+  } else {
+    plan.push(s('Трицепс', 'iso', ROLE_ISOLATION, 'разгибан;блок;брус;узким', ''));
+  }
+  plan.push(s('Пресс', 'core', ROLE_ISOLATION, 'скручиван;планка', 'блок'));
   return plan;
 }
 
@@ -992,20 +1040,78 @@ function exercisesPerDay(level: string, type: string): number {
 
 // ---------------------------------------------------------------- подбор упражнений
 
-/** Домашний инвентарь: белый список; штанга, стойки, блоки и тренажёры — только зал. */
-function homeOk(ex: Exercise): boolean {
-  const s = `${ex.equipmentType || ''} ${ex.equipment || ''} ${ex.name || ''}`.toLowerCase();
-  const gymBlack = ['штанг', 'гриф', 'стойк', 'смит', 'блин', 'блок', 'кроссовер',
-    'тренажёр', 'тренажер', 'рычажн', 'гравитрон', 'бабочк', 'гакк', 'хаммер',
-    'hammer', 'т-гриф', 'гиперэкстенз', 'помост', 'машина', 'станок'];
-  for (const k of gymBlack) if (s.includes(k)) return false;
+// Домашний инвентарь и режим «ничего нет». Строки equipmentType перечисляют
+// варианты через «/»; внутри варианта через запятую — то, что нужно одновременно.
+// Поэтому «скамья, коврик» — это скамья И коврик (не подходит), а «штанга/свой вес»
+// — либо штанга, либо свой вес (подходит для дома без штанги).
+const HOME_ALLOWED = /(не требуется|свой вес|собственн|вес тела|коврик|стена|стул|пол\b|подручн|полотенц|рюкзак|гантел|гир[яи]|эспандер|резин|фитбол|медбол|мяч|скакалк)/;
+const HOME_BANNED = /(штанг|гриф|стойк|блин|блок|кроссовер|тренаж|тренажер|рычажн|гравитрон|бабочк|гакк|хаммер|hammer|т-гриф|гиперэкстенз|помост|машина|станок|скамь|скотт|турник|перекладин|брус|паралет|trx|кольц|петл|ролик|роллер|пояс|лямк|манжет|фиксатор|платформ|степ)/;
+// «Ничего нет» — только тело, пол, стена, стул, полотенце/рюкзак как отягощение.
+// Турник, брусья, скамья, резинки и даже фитбол сюда не входят.
+const BW_ALLOWED = /(не требуется|свой вес|собственн|вес тела|коврик|стена|стул|пол\b|подручн|полотенц|рюкзак|стол)/;
+const BW_BANNED = /(штанг|гриф|стойк|блин|блок|кроссовер|тренаж|тренажер|рычажн|гравитрон|бабочк|гакк|хаммер|hammer|т-гриф|гиперэкстенз|помост|машина|станок|скамь|скотт|турник|перекладин|брус|паралет|trx|кольц|петл|ролик|роллер|пояс|лямк|манжет|фиксатор|платформ|степ|гантел|гир[яи]|эспандер|резин|фитбол|медбол|мяч|скакалк|партн[её]р)/;
 
-  const homeWhite = ['гантел', 'гир', 'собственн', 'не требуется', 'турник', 'брус',
-    'эспандер', 'резин', 'коврик', 'фитбол', 'скамь', 'trx', 'кольца', 'упор',
-    'паралет', 'степ', 'платформ', 'медбол', 'мяч', 'скакалк', 'петл', 'пол',
-    'стул', 'лавк', 'ролик', 'роллер', 'стен', 'тело', 'вес тела'];
-  for (const k of homeWhite) if (s.includes(k)) return true;
-  return false;
+function equipmentAlternatives(ex: Exercise): string[] {
+  const s = `${ex.equipmentType || ''} ${ex.equipment || ''}`.trim().toLowerCase();
+  if (!s) return [''];
+  return s.split('/').map(a => a.trim());
+}
+
+function equipmentAltFits(alt: string, allowed: RegExp, banned: RegExp): boolean {
+  const parts = alt.split(',').map(p => p.trim()).filter(Boolean);
+  if (!parts.length) return true;
+  return parts.every(p => allowed.test(p) && !banned.test(p));
+}
+
+function equipmentFits(ex: Exercise, allowed: RegExp, banned: RegExp): boolean {
+  return equipmentAlternatives(ex).some(a => equipmentAltFits(a, allowed, banned));
+}
+
+/** Дом: свой вес, подручные средства, гантели/гири, резинки, мяч. */
+function homeOk(ex: Exercise): boolean {
+  return equipmentFits(ex, HOME_ALLOWED, HOME_BANNED);
+}
+
+/** «Ничего нет»: строго свой вес и подручные средства. */
+function bodyweightOk(ex: Exercise): boolean {
+  return equipmentFits(ex, BW_ALLOWED, BW_BANNED);
+}
+
+const NEED_RULES: Array<[RegExp, string]> = [
+  [/гантел|гир[яи]/, 'dumbbell'],
+  [/эспандер|резин/, 'band'],
+  [/фитбол|медбол|мяч/, 'ball'],
+  [/скакалк/, 'rope'],
+  [/ролик/, 'abwheel'],
+  [/турник|перекладин/, 'pullup'],
+  [/брус|паралет/, 'dips'],
+  [/trx|кольц|петл/, 'trx'],
+  [/штанг|гриф/, 'barbell'],
+  [/блок|кроссовер/, 'cable'],
+  [/смит/, 'smith'],
+  [/тренаж|станок|рычажн/, 'machine'],
+];
+
+/**
+ * Для дома с выбранным инвентарём: упражнение не должно требовать чужого снаряда.
+ * Поле инвентаря — альтернативы через «/», внутри альтернативы требования через
+ * запятую. Подходит, если хоть одна альтернатива покрыта выбранным набором.
+ * Иначе «гантели / штанга» дома с гантелями требовало бы и штангу.
+ */
+function homeEquipmentFits(ex: Exercise, cats: string[]): boolean {
+  const fields = [ex.equipmentType || '', ex.equipment || ''];
+  let any = false;
+  for (const field of fields) {
+    const f = field.toLowerCase().trim();
+    if (!f) continue;
+    any = true;
+    for (const alt of f.split('/')) {
+      const needs: string[] = [];
+      for (const [re, id] of NEED_RULES) if (re.test(alt) && !needs.includes(id)) needs.push(id);
+      if (needs.every(n => cats.includes(n))) return true;
+    }
+  }
+  return !any;
 }
 
 function poolFor(all: Exercise[], spec: Spec, levelFilter: string, place: string, style: string,
@@ -1017,14 +1123,24 @@ function poolFor(all: Exercise[], spec: Spec, levelFilter: string, place: string
   }
   base = trainDirFilter(base, style);
 
+  // Дома пусто = ничего нет (в зале пусто = всё доступно): иначе «пусто» в анкете
+  // дома тихо превращалось бы в гантели и скамьи, которых у человека нет.
+  const noEquip = equipment.includes('none') || (place === 'home' && equipment.length === 0);
+  const eqCats = equipment.filter(x => x !== 'none');
   const pool: Exercise[] = [];
   for (const ex of base) {
-    if (homeStrict && !homeOk(ex)) continue;
+    // «Нет» — строгий режим: только свой вес и подручные средства.
+    // Иначе дом фильтруется мягче (гантели/резинки/коврик), а зал — без ограничений.
+    if (noEquip) {
+      if (!bodyweightOk(ex)) continue;
+    } else if (homeStrict && !homeOk(ex)) continue;
+
+    if (!noEquip && homeStrict && eqCats.length && !homeEquipmentFits(ex, eqCats)) continue;
 
     // оборудование зала: упражнение должно уметь выполняться на том, что отмечено
-    if (equipment.length) {
+    if (!noEquip && eqCats.length) {
       const cat = getEquipCategory(ex);
-      if (cat !== '' && !equipment.includes(cat)) continue;
+      if (cat !== '' && !eqCats.includes(cat)) continue;
     }
 
     const n = (ex.name || '').toLowerCase();
@@ -1366,7 +1482,10 @@ export function generateProgram(opts: GenerateOptions, db: ExercisesDB): Program
   const primaryGoal = normalizeGoal(opts.goal);
   const power = style === STYLE.PL || primaryGoal === GOALS.STRENGTH;
 
-  const equipment = opts.equipment || [];
+  // Дома пустой список = «ничего нет» (в зале пусто = всё доступно). Приводим
+  // к явному ['none'] сразу, чтобы и сид, и фильтр, и «00 vs none» совпадали.
+  const rawEquip = opts.equipment || [];
+  const equipment = opts.place === 'home' && rawEquip.length === 0 ? ['none'] : rawEquip;
   const seed = settingsSeed(opts.name, opts.goal, opts.level, String(days), String(totalWeeks),
     resolvedType, style, opts.place, String(opts.periodType), equipment.join(','));
   const template = buildTemplate(days, resolvedType, power);

@@ -42,12 +42,24 @@ const STYLES = [
   { value: 'pl', label: 'Пауэрлифтинг' },
 ];
 
-const EQUIPMENT = [
+const EQUIPMENT_GYM = [
   { value: 'barbell', label: 'Штанга и грифы' },
   { value: 'dumbbell', label: 'Гантели и свободные веса' },
   { value: 'cable', label: 'Блоки и кроссовер' },
   { value: 'smith', label: 'Смит' },
   { value: 'machine', label: 'Машинные тренажёры' },
+  { value: 'none', label: 'Нет — свой вес и подручное' },
+];
+
+const EQUIPMENT_HOME = [
+  { value: 'none', label: 'Нет — свой вес и подручное' },
+  { value: 'dumbbell', label: 'Гантели и свободные веса' },
+  { value: 'band', label: 'Резинки и эспандеры' },
+];
+
+const PLACES = [
+  { value: 'gym', label: 'Зал' },
+  { value: 'home', label: 'Дом' },
 ];
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -72,6 +84,7 @@ export function ProgramGeneratorPage() {
   const { profile } = useProfileStore();
   const { db } = useExercises();
 
+  const initPlace = profile?.place === 'home' ? 'home' : 'gym';
   const [goals, setGoals] = useState<string[]>(() => {
     const g = normalizeGoal(profile?.goal || 'mass');
     return g ? [g] : [];
@@ -83,14 +96,44 @@ export function ProgramGeneratorPage() {
   const [type, setType] = useState(TYPE_AUTO);
   const [style, setStyle] = useState(profile?.trainStyle || 'any');
   const [period, setPeriod] = useState<number>(PERIOD_LINEAR);
-  const [equipment, setEquipment] = useState<string[]>(profile?.equipment || []);
+  const [place, setPlace] = useState(initPlace);
+  const [equipment, setEquipment] = useState<string[]>(() => {
+    const base = profile?.equipment || [];
+    if (initPlace !== 'home') return base;
+    const home = base.filter(v => v === 'none' || v === 'dumbbell' || v === 'band');
+    return home.length ? home : ['none'];
+  });
   const [focus, setFocus] = useState<string>(profile?.focusMuscles || '');
 
   const toggleGoal = (g: string) =>
     setGoals(list => (list.includes(g) ? list.filter(x => x !== g) : [...list, g]));
 
-  const toggleEquip = (e: string) =>
-    setEquipment(list => (list.includes(e) ? list.filter(x => x !== e) : [...list, e]));
+  const toggleEquip = (e: string) => {
+    setEquipment(list => {
+      if (e === 'none') return list.includes('none') ? [] : ['none'];
+      const base = list.filter(x => x !== 'none');
+      return base.includes(e) ? base.filter(x => x !== e) : [...base, e];
+    });
+  };
+
+  const pickPlace = (v: string) => {
+    setPlace(v);
+    if (v === 'home') {
+      setEquipment(list => {
+        const home = list.filter(x => x === 'none' || x === 'dumbbell' || x === 'band');
+        return home.length ? home : ['none'];
+      });
+    } else {
+      setEquipment(list => list.filter(x => x !== 'none' && x !== 'band'));
+    }
+  };
+
+  /** Дома пусто = ничего нет; в зале пусто = всё доступно. */
+  const equipmentForGenerate = (): string[] => {
+    if (place === 'gym') return equipment.filter(x => x !== 'none');
+    const picked = equipment.filter(x => x === 'none' || x === 'dumbbell' || x === 'band');
+    return picked.length ? picked : ['none'];
+  };
 
   /** Акцент: любой набор групп, можно все (тогда перекоса не будет). */
   const toggleFocus = (key: FocusKey) => {
@@ -109,11 +152,11 @@ export function ProgramGeneratorPage() {
       level,
       daysPerWeek: days,
       weeks,
-      place: profile?.place || 'gym',
+      place,
       style,
       periodType: period,
       type,
-      equipment,
+      equipment: equipmentForGenerate(),
       age: profile?.age,
       female: profile?.gender === 'female',
       emphasis: profile?.trainingEmphasis,
@@ -195,16 +238,27 @@ export function ProgramGeneratorPage() {
             ))}
           </div>
 
+          <Label>Место тренировок</Label>
+          <div className="flex flex-wrap gap-x-1.5 gap-y-0.5">
+            {PLACES.map(p => (
+              <Chip key={p.value} on={place === p.value} onClick={() => pickPlace(p.value)}>
+                {p.label}
+              </Chip>
+            ))}
+          </div>
+
           <Label>Оборудование</Label>
           <div className="flex flex-wrap gap-x-1.5 gap-y-0.5">
-            {EQUIPMENT.map(eq => (
+            {(place === 'home' ? EQUIPMENT_HOME : EQUIPMENT_GYM).map(eq => (
               <Chip key={eq.value} on={equipment.includes(eq.value)} onClick={() => toggleEquip(eq.value)}>
                 {eq.label}
               </Chip>
             ))}
           </div>
           <p className="mt-1.5 text-[12px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
-            Отметь, что есть в твоём зале. Ничего не выбрано — считаем, что есть всё.
+            {place === 'home'
+              ? 'Отметь, что есть дома. «Нет» — только свой вес и подручные средства: пол, стена, стул, полотенце. Пусто дома = ничего нет.'
+              : 'Отметь, что есть в зале. «Нет» — программа только на своём весе. Ничего не выбрано — считаем, что есть всё.'}
           </p>
 
           <Label>Приоритетные группы</Label>

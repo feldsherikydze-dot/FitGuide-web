@@ -228,7 +228,7 @@ export function CoachPage() {
       style: block.style,
       periodType: block.period,
       type: block.type,
-      equipment: place === 'home' ? undefined : profile?.equipment,
+      equipment: profile?.equipment,
       age: profile?.age,
       female: profile?.gender === 'female',
       emphasis: profile?.trainingEmphasis,

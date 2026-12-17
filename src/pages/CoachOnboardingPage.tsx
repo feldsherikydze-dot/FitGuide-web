@@ -63,13 +63,22 @@ const TYPES = [
   { value: 'circuit', label: 'Круговая: упражнения подряд' },
 ];
 
-const EQUIPMENT = [
+const EQUIPMENT_GYM = [
   { value: 'barbell', label: 'Штанга и грифы' },
   { value: 'dumbbell', label: 'Гантели и свободные веса' },
   { value: 'cable', label: 'Блоки и кроссовер' },
   { value: 'machine', label: 'Машинные тренажёры' },
   { value: 'smith', label: 'Смит' },
 ];
+
+// Дома: «Нет» — это не пустой набор, а честный режим «только свой вес и подручное».
+const EQUIPMENT_HOME = [
+  { value: 'none', label: 'Нет — свой вес и подручное' },
+  { value: 'dumbbell', label: 'Гантели и свободные веса' },
+  { value: 'band', label: 'Резинки и эспандеры' },
+];
+
+const EQUIPMENT_ALL = [...EQUIPMENT_HOME, ...EQUIPMENT_GYM];
 
 const LIMITS = [
   { value: 'lowback', label: 'Поясница' },
@@ -130,6 +139,8 @@ export function CoachOnboardingPage() {
     const p = profile;
     const level = p?.level || 'intermediate';
     const goal = p?.goal || GOALS.MASS;
+    const prefillPlace = p?.place === 'home' ? 'home' : 'gym';
+    const prefillEquip = p?.equipment || [];
     return {
       name: p?.name || '',
       gender: p?.gender || '',
@@ -138,8 +149,9 @@ export function CoachOnboardingPage() {
       weight: p?.weightKg ? f1(p.weightKg) : '',
       goal,
       level,
-      place: p?.place === 'home' ? 'home' : 'gym',
-      equipment: new Set<string>(p?.equipment || []),
+      place: prefillPlace,
+      // Дома пустой инвентарь — это «ничего нет», а не «всё есть».
+      equipment: new Set<string>(prefillPlace === 'home' && !prefillEquip.length ? ['none'] : prefillEquip),
       days: Math.max(2, recommendDays(level, goal)),
       type: coach.programType || 'auto',
       restrictions: new Set<string>(coach.restrictions || []),
@@ -179,9 +191,43 @@ export function CoachOnboardingPage() {
 
   // ---------------------------------------------------------------- шаги
   const visible = (s: number): boolean => {
-    if (s === S_EQUIP) return place === 'gym';
+    // Оборудование спрашиваем и дома: там есть выбор «Нет — только свой вес».
     if (s === S_CATEGORY || s === S_TERM) return compete;
     return true;
+  };
+
+  const homeEquip = (set: Set<string>): string[] =>
+    Array.from(set).filter(v => v === 'none' || v === 'dumbbell' || v === 'band');
+
+  /** Что реально уходит в генератор: дома пусто = ['none'], в зале пусто = всё. */
+  const equipmentForGenerate = (): string[] => {
+    if (place === 'gym') return Array.from(equipment).filter(v => v !== 'none');
+    const picked = homeEquip(equipment);
+    return picked.length ? picked : ['none'];
+  };
+
+  const pickPlace = (v: string) => {
+    setPlace(v);
+    setEquipment(prev => {
+      if (v === 'home') {
+        const next = new Set(homeEquip(prev));
+        if (!next.size) next.add('none');
+        return next;
+      }
+      const next = new Set(Array.from(prev).filter(x => x !== 'none' && x !== 'band'));
+      return next;
+    });
+  };
+
+  const toggleEquip = (v: string) => {
+    setEquipment(prev => {
+      if (v === 'none') return prev.has('none') ? new Set<string>() : new Set(['none']);
+      const next = new Set(prev);
+      next.delete('none');
+      if (next.has(v)) next.delete(v);
+      else next.add(v);
+      return next;
+    });
   };
 
   const stepList = (): number[] => {
@@ -290,8 +336,13 @@ export function CoachOnboardingPage() {
     lines.push(`${name.trim()}, ${ageNum} лет — ${genderLabel}`);
     lines.push(`Цель: ${GOAL_LABELS[normalizeGoal(goal)] ?? ''}`);
     lines.push(`Место: ${place === 'home' ? 'Дома' : 'Зал'}`);
-    if (place === 'gym' && equipment.size) {
-      lines.push(`Оборудование: ${labelsOf(EQUIPMENT, equipment)}`);
+    const eq = equipmentForGenerate();
+    if (eq.includes('none')) {
+      lines.push('Оборудование: нет — только свой вес и подручные средства');
+    } else if (eq.length) {
+      lines.push(`Оборудование: ${labelsOf(EQUIPMENT_ALL, new Set(eq))}`);
+    } else {
+      lines.push('Оборудование: всё, что есть в зале');
     }
     lines.push(`Тренировок в неделю: ${days}`);
     lines.push(`Деление тренировок: ${typeLabel()}`);
@@ -326,6 +377,7 @@ export function CoachOnboardingPage() {
       trainingEmphasis: 'auto', lifeStage: 'none', lastPeriodDate: 0, cycleLength: 28,
     };
 
+    const equip = equipmentForGenerate();
     const nextProfile: UserProfile = {
       ...base,
       name: name.trim(),
@@ -336,7 +388,7 @@ export function CoachOnboardingPage() {
       goal,
       level,
       workoutsPerWeek: days,
-      equipment: place === 'gym' ? Array.from(equipment) : [],
+      equipment: equip,
       place,
       trainStyle: compete ? 'bb' : (base.trainStyle || 'any'),
       focusMuscles: focusKeys(Array.from(focus).join(',')).join(','),
@@ -379,7 +431,7 @@ export function CoachOnboardingPage() {
           style: block.style,
           periodType: block.period,
           type: block.type,
-          equipment: place === 'home' ? undefined : Array.from(equipment),
+          equipment: equip,
           age: ageNum,
           female: gender === 'female',
           emphasis: nextProfile.trainingEmphasis,
@@ -409,7 +461,7 @@ export function CoachOnboardingPage() {
           style: 'any',
           periodType: PERIOD_LINEAR,
           type,
-          equipment: place === 'home' ? undefined : Array.from(equipment),
+          equipment: equip,
           age: ageNum,
           female: gender === 'female',
           emphasis: nextProfile.trainingEmphasis,
@@ -549,13 +601,17 @@ export function CoachOnboardingPage() {
     case S_PLACE:
       titleText = 'Где будешь тренироваться?';
       hintText = 'В зале или дома — от этого подберу упражнения.';
-      input = single(PLACES, place, v => setPlace(v));
+      input = single(PLACES, place, v => pickPlace(v));
       break;
-    case S_EQUIP:
-      titleText = 'Что есть в зале?';
-      hintText = 'Отметь доступное — подберу упражнения под инвентарь.';
-      input = multi(EQUIPMENT, equipment, v => toggle(setEquipment, v));
+    case S_EQUIP: {
+      const equipOptions = place === 'home' ? EQUIPMENT_HOME : EQUIPMENT_GYM;
+      titleText = place === 'home' ? 'Что есть дома?' : 'Что есть в зале?';
+      hintText = place === 'home'
+        ? 'Отметь, что есть. Если ничего нет — выбери «Нет»: останутся свой вес, пол, стена, стул и полотенце.'
+        : 'Отметь доступное — подберу упражнения под инвентарь. Можно пропустить: пусто = всё, что есть в зале.';
+      input = multi(equipOptions, equipment, v => toggleEquip(v));
       break;
+    }
     case S_DAYS:
       titleText = 'Сколько дней в неделю будешь тренироваться?';
       hintText = 'Лучше меньше, но стабильно: пропуски тренер учтёт.';

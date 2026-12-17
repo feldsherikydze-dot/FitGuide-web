@@ -1416,6 +1416,90 @@
     "ex_new_150": [
       "glutes",
       "max"
+    ],
+    "ex_bw_001": [
+      "quads",
+      "rectus"
+    ],
+    "ex_bw_002": [
+      "quads",
+      "medial"
+    ],
+    "ex_bw_003": [
+      "quads",
+      "rectus"
+    ],
+    "ex_bw_004": [
+      "glutes",
+      "max"
+    ],
+    "ex_bw_005": [
+      "hams",
+      "long"
+    ],
+    "ex_bw_006": [
+      "hams",
+      "short"
+    ],
+    "ex_bw_007": [
+      "erectors",
+      "longissimus"
+    ],
+    "ex_bw_008": [
+      "lats",
+      "upper"
+    ],
+    "ex_bw_009": [
+      "lats",
+      "lower"
+    ],
+    "ex_bw_010": [
+      "rhomboids",
+      "major"
+    ],
+    "ex_bw_011": [
+      "delts",
+      "front"
+    ],
+    "ex_bw_012": [
+      "delts",
+      "mid"
+    ],
+    "ex_bw_013": [
+      "delts",
+      "rear"
+    ],
+    "ex_bw_014": [
+      "chest",
+      "mid"
+    ],
+    "ex_bw_015": [
+      "chest",
+      "upper"
+    ],
+    "ex_bw_016": [
+      "chest",
+      "mid"
+    ],
+    "ex_bw_017": [
+      "triceps",
+      "long"
+    ],
+    "ex_bw_018": [
+      "triceps",
+      "lateral"
+    ],
+    "ex_bw_019": [
+      "biceps",
+      "long"
+    ],
+    "ex_bw_020": [
+      "biceps",
+      "short"
+    ],
+    "ex_bw_021": [
+      "calves",
+      "gastroc"
     ]
   }
 }

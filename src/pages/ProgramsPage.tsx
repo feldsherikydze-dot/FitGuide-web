@@ -49,6 +49,21 @@ const PERIOD_OPTIONS = [
   { value: PERIOD_WAVE, label: 'Волновая (DUP)', desc: 'Чередование объёма и интенсивности' },
 ];
 
+const EQUIPMENT_GYM = [
+  { value: 'barbell', label: 'Штанга' },
+  { value: 'dumbbell', label: 'Гантели' },
+  { value: 'cable', label: 'Блоки' },
+  { value: 'smith', label: 'Смит' },
+  { value: 'machine', label: 'Тренажёры' },
+  { value: 'none', label: 'Нет — свой вес и подручное' },
+];
+
+const EQUIPMENT_HOME = [
+  { value: 'none', label: 'Нет — свой вес и подручное' },
+  { value: 'dumbbell', label: 'Гантели' },
+  { value: 'band', label: 'Резинки' },
+];
+
 export function ProgramsPage() {
   const navigate = useNavigate();
   const { programs, add, remove } = useProgramsStore();
@@ -68,8 +83,35 @@ export function ProgramsPage() {
     equipment: profile?.equipment || [],
   });
 
+  const pickPlace = (v: string) => {
+    setForm(f => {
+      if (v === 'home') {
+        const home = f.equipment.filter(e => e === 'none' || e === 'dumbbell' || e === 'band');
+        return { ...f, place: v, equipment: home.length ? home : ['none'] };
+      }
+      return { ...f, place: v, equipment: f.equipment.filter(e => e !== 'none' && e !== 'band') };
+    });
+  };
+
+  const toggleEquip = (eq: string) => {
+    setForm(f => {
+      if (eq === 'none') {
+        return { ...f, equipment: f.equipment.includes('none') ? [] : ['none'] };
+      }
+      const base = f.equipment.filter(e => e !== 'none');
+      return {
+        ...f,
+        equipment: base.includes(eq) ? base.filter(e => e !== eq) : [...base, eq],
+      };
+    });
+  };
+
   const generate = () => {
     if (!db) return;
+    const homePicked = form.equipment.filter(e => e === 'none' || e === 'dumbbell' || e === 'band');
+    const equipment = form.place === 'home'
+      ? (homePicked.length ? homePicked : ['none'])
+      : form.equipment;
     const program = generateProgram({
       name: buildProgramName(form.type, form.daysPerWeek, form.goal),
       goal: form.goal,
@@ -80,7 +122,7 @@ export function ProgramsPage() {
       style: form.style,
       periodType: form.period,
       type: form.type,
-      equipment: form.equipment,
+      equipment,
       age: profile?.age,
       female: profile?.gender === 'female',
       emphasis: profile?.trainingEmphasis,
@@ -194,8 +236,8 @@ export function ProgramsPage() {
 
               <Field label="Место тренировок">
                 <div className="flex gap-3">
-                  {[{ v: 'gym', l: 'Зал', d: 'Полное оборудование' }, { v: 'home', l: 'Дом', d: 'Минимальный инвентарь' }].map(p => (
-                    <button key={p.v} onClick={() => setForm(f => ({ ...f, place: p.v }))}
+                  {[{ v: 'gym', l: 'Зал', d: 'Полное оборудование' }, { v: 'home', l: 'Дом', d: 'Свой вес или минимальный инвентарь' }].map(p => (
+                    <button key={p.v} onClick={() => pickPlace(p.v)}
                       className={clsx('flex-1 p-3 rounded-lg border text-left transition-colors',
                         form.place === p.v
                           ? 'border-[var(--p-circle)] bg-[var(--p-circle)]/20'
@@ -207,24 +249,24 @@ export function ProgramsPage() {
                 </div>
               </Field>
 
-              {form.place === 'gym' && (
-                <Field label="Оборудование зала (пусто = всё)">
-                  <div className="flex flex-wrap gap-2">
-                    {['barbell', 'dumbbell', 'cable', 'smith', 'machine'].map(eq => (
-                      <button key={eq} onClick={() => setForm(f => ({
-                        ...f, equipment: f.equipment.includes(eq)
-                          ? f.equipment.filter(x => x !== eq) : [...f.equipment, eq]
-                      }))}
-                        className={clsx('px-3 py-1.5 rounded-lg border text-sm transition-colors',
-                          form.equipment.includes(eq)
-                            ? 'border-[var(--p-circle)] bg-[var(--p-circle)]/20 text-[var(--p-outline)]'
-                            : 'border-[var(--p-outline)] text-[var(--color-text-secondary)]')}>
-                        {eq.charAt(0).toUpperCase() + eq.slice(1)}
-                      </button>
-                    ))}
-                  </div>
-                </Field>
-              )}
+              <Field label={form.place === 'home' ? 'Оборудование дома' : 'Оборудование зала'}>
+                <div className="flex flex-wrap gap-2">
+                  {(form.place === 'home' ? EQUIPMENT_HOME : EQUIPMENT_GYM).map(eq => (
+                    <button key={eq.value} onClick={() => toggleEquip(eq.value)}
+                      className={clsx('px-3 py-1.5 rounded-lg border text-sm transition-colors',
+                        form.equipment.includes(eq.value)
+                          ? 'border-[var(--p-circle)] bg-[var(--p-circle)]/20 text-[var(--p-outline)]'
+                          : 'border-[var(--p-outline)] text-[var(--color-text-secondary)]')}>
+                      {eq.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-[var(--color-text-secondary)] mt-1.5">
+                  {form.place === 'home'
+                    ? 'Пусто или «Нет» — только свой вес и подручные средства: пол, стена, стул, полотенце.'
+                    : 'Пусто — считаем, что есть всё. «Нет» — программа только на своём весе.'}
+                </p>
+              </Field>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-[var(--p-outline)]">
                 <button onClick={() => setShowGen(false)}
