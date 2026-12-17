@@ -471,15 +471,15 @@ html:root[data-visual="v2"] .v2-tile-primary {
 }
 /* Светлая тема: розовое свечение ярлыков заметнее (на белом 12% почти не видно) */
 html:root[data-visual="v2"][data-theme="light"] .v2-tile-primary {
-  border-color: color-mix(in srgb, var(--p-outline) 62%, transparent);
-  box-shadow: 0 14px 30px color-mix(in srgb, var(--p-outline) 30%, transparent),
-    0 4px 10px color-mix(in srgb, var(--p-outline) 18%, transparent);
+  border-color: color-mix(in srgb, var(--p-outline) 50%, transparent);
+  box-shadow: 0 10px 22px color-mix(in srgb, var(--p-outline) 10%, transparent),
+    0 2px 6px color-mix(in srgb, var(--p-outline) 4%, transparent);
 }
 @media (prefers-color-scheme: light) {
   html:root[data-visual="v2"]:not([data-theme]) .v2-tile-primary {
-    border-color: color-mix(in srgb, var(--p-outline) 62%, transparent);
-    box-shadow: 0 14px 30px color-mix(in srgb, var(--p-outline) 30%, transparent),
-      0 4px 10px color-mix(in srgb, var(--p-outline) 18%, transparent);
+    border-color: color-mix(in srgb, var(--p-outline) 50%, transparent);
+    box-shadow: 0 10px 22px color-mix(in srgb, var(--p-outline) 10%, transparent),
+      0 2px 6px color-mix(in srgb, var(--p-outline) 4%, transparent);
   }
 }
 html:root[data-visual="v2"] .v2-tile-badge {
@@ -737,6 +737,27 @@ html:root[data-visual="v2"] .v2-splash-ver {
   font-size: 10.5px;
   color: var(--v2-muted);
   font-variant-numeric: tabular-nums;
+}
+/* Светлая тема: загрузочный экран — мягкая «аврора»: розовый ореол сверху, лаймовый снизу */
+html:root[data-visual="v2"][data-theme="light"] .v2-splash {
+  background:
+    radial-gradient(95% 60% at 100% 0%, color-mix(in srgb, var(--p-outline) 24%, transparent) 0%, transparent 62%),
+    radial-gradient(90% 60% at 0% 100%, color-mix(in srgb, var(--p-circle) 22%, transparent) 0%, transparent 62%),
+    linear-gradient(180deg, #ffffff 0%, #f2f9f6 48%, #dff1e9 100%);
+}
+html:root[data-visual="v2"][data-theme="light"] .v2-splash-glow {
+  background: radial-gradient(70% 46% at 50% 6%, color-mix(in srgb, var(--p-outline) 16%, transparent) 0%, transparent 72%);
+}
+@media (prefers-color-scheme: light) {
+  html:root[data-visual="v2"]:not([data-theme]) .v2-splash {
+    background:
+      radial-gradient(95% 60% at 100% 0%, color-mix(in srgb, var(--p-outline) 24%, transparent) 0%, transparent 62%),
+      radial-gradient(90% 60% at 0% 100%, color-mix(in srgb, var(--p-circle) 22%, transparent) 0%, transparent 62%),
+      linear-gradient(180deg, #ffffff 0%, #f2f9f6 48%, #dff1e9 100%);
+  }
+  html:root[data-visual="v2"]:not([data-theme]) .v2-splash-glow {
+    background: radial-gradient(70% 46% at 50% 6%, color-mix(in srgb, var(--p-outline) 16%, transparent) 0%, transparent 72%);
+  }
 }
 
 /* ---------- 6. Главная: каркас v2 ---------- */
