@@ -469,6 +469,19 @@ html:root[data-visual="v2"] .v2-tile-primary {
   border-color: color-mix(in srgb, var(--p-outline) 55%, transparent);
   box-shadow: 0 14px 30px color-mix(in srgb, var(--p-outline) 12%, transparent);
 }
+/* Светлая тема: розовое свечение ярлыков заметнее (на белом 12% почти не видно) */
+html:root[data-visual="v2"][data-theme="light"] .v2-tile-primary {
+  border-color: color-mix(in srgb, var(--p-outline) 62%, transparent);
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--p-outline) 30%, transparent),
+    0 4px 10px color-mix(in srgb, var(--p-outline) 18%, transparent);
+}
+@media (prefers-color-scheme: light) {
+  html:root[data-visual="v2"]:not([data-theme]) .v2-tile-primary {
+    border-color: color-mix(in srgb, var(--p-outline) 62%, transparent);
+    box-shadow: 0 14px 30px color-mix(in srgb, var(--p-outline) 30%, transparent),
+      0 4px 10px color-mix(in srgb, var(--p-outline) 18%, transparent);
+  }
+}
 html:root[data-visual="v2"] .v2-tile-badge {
   width: 36px;
   height: 36px;
