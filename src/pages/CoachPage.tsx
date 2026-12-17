@@ -1095,6 +1095,10 @@ export function CoachPage() {
       <button className="v2-btn-ghost" style={{ marginTop: 10 }} onClick={openReadiness}>
         {checkin ? 'Изменить самочувствие' : 'Отметить самочувствие'}
       </button>
+      <button className="v2-btn-ghost" style={{ marginTop: 8 }}
+        onClick={() => { setWeightInput(curWeight > 0 ? fw(curWeight) : ''); setWeightOpen(true); }}>
+        Записать вес
+      </button>
     </section>
   );
 
@@ -1138,10 +1142,6 @@ export function CoachPage() {
               {progUpdated}
               <div className="flex flex-col gap-2" style={{ marginTop: 10 }}>
                 <button className="v2-btn-ghost" onClick={() => navigate('/programs/mine')}>Программа тренировки</button>
-                <button className="v2-btn-ghost"
-                  onClick={() => { setWeightInput(curWeight > 0 ? fw(curWeight) : ''); setWeightOpen(true); }}>
-                  Записать вес
-                </button>
                 <button className="v2-btn-ghost" onClick={chooseOwn}>Выбрать другую программу</button>
               </div>
             </section>
@@ -1723,10 +1723,6 @@ export function CoachPage() {
             {progUpdated}
             <div className="flex flex-col gap-2" style={{ marginTop: 10 }}>
               <button className="v2-btn-ghost" onClick={() => navigate('/programs/mine')}>Программа тренировки</button>
-              <button className="v2-btn-ghost"
-                onClick={() => { setWeightInput(curWeight > 0 ? fw(curWeight) : ''); setWeightOpen(true); }}>
-                Записать вес
-              </button>
             </div>
           </section>
 

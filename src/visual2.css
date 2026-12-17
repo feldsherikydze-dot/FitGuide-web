@@ -47,20 +47,23 @@ html:root[data-visual="v2"][data-theme="light"] {
   --color-surface-variant: #f3f8f5;
   color-scheme: light;
 
-  --v2-surface-2: #f3f8f5;
-  --v2-field: #f4f8f6;
-  --v2-hair: rgba(16, 32, 24, 0.09);
-  --v2-hair-strong: rgba(16, 32, 24, 0.16);
-  --v2-muted: #8b9691;
-  --v2-a-soft: rgba(255, 0, 91, 0.08);
+  --v2-surface-2: #eef5f1;
+  --v2-field: #eef4f1;
+  --v2-hair: rgba(16, 32, 24, 0.10);
+  --v2-hair-strong: rgba(16, 32, 24, 0.17);
+  --v2-muted: #7f8c86;
+  --v2-a-soft: rgba(255, 0, 91, 0.10);
   --v2-danger: #d64545;
-  --v2-track: rgba(16, 32, 24, 0.10);
-  --v2-shadow: 0 8px 20px rgba(15, 45, 35, 0.07);
-  --v2-surface-grad: linear-gradient(180deg, #ffffff 0%, #ffffff 100%);
-  --v2-hero-bg: linear-gradient(180deg, #ffffff 0%, #e6f6f2 100%);
-  --v2-hero-border: rgba(255, 0, 91, 0.5);
-  --v2-hero-shadow: 0 16px 38px rgba(18, 165, 148, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  --v2-field-ring: 0 0 0 3px rgba(255, 0, 91, 0.12);
+  --v2-track: rgba(16, 32, 24, 0.12);
+  --v2-shadow: 0 12px 26px rgba(15, 45, 35, 0.14), 0 3px 8px rgba(15, 45, 35, 0.10),
+    inset 0 1px 0 #ffffff, inset 0 -1px 0 rgba(16, 32, 24, 0.06);
+  --v2-surface-grad: linear-gradient(180deg, #ffffff 0%, #f6fbf8 50%, #e8f2ed 100%);
+  --v2-hero-bg: radial-gradient(120% 130% at 100% 0%, rgba(255, 0, 91, 0.16) 0%, rgba(255, 0, 91, 0) 50%),
+    linear-gradient(180deg, #ffffff 0%, #f0f9f5 55%, #dff2ea 100%);
+  --v2-hero-border: rgba(255, 0, 91, 0.55);
+  --v2-hero-shadow: 0 16px 36px rgba(255, 0, 91, 0.16), 0 6px 16px rgba(18, 165, 148, 0.14),
+    inset 0 1px 0 #ffffff, inset 0 -1px 0 rgba(16, 32, 24, 0.05);
+  --v2-field-ring: 0 0 0 3px rgba(255, 0, 91, 0.14);
 }
 @media (prefers-color-scheme: light) {
   html:root[data-visual="v2"]:not([data-theme]) {
@@ -73,20 +76,23 @@ html:root[data-visual="v2"][data-theme="light"] {
     --color-surface-variant: #f3f8f5;
     color-scheme: light;
 
-    --v2-surface-2: #f3f8f5;
-    --v2-field: #f4f8f6;
-    --v2-hair: rgba(16, 32, 24, 0.09);
-    --v2-hair-strong: rgba(16, 32, 24, 0.16);
-    --v2-muted: #8b9691;
-    --v2-a-soft: rgba(255, 0, 91, 0.08);
+    --v2-surface-2: #eef5f1;
+    --v2-field: #eef4f1;
+    --v2-hair: rgba(16, 32, 24, 0.10);
+    --v2-hair-strong: rgba(16, 32, 24, 0.17);
+    --v2-muted: #7f8c86;
+    --v2-a-soft: rgba(255, 0, 91, 0.10);
     --v2-danger: #d64545;
-    --v2-track: rgba(16, 32, 24, 0.10);
-    --v2-shadow: 0 8px 20px rgba(15, 45, 35, 0.07);
-    --v2-surface-grad: linear-gradient(180deg, #ffffff 0%, #ffffff 100%);
-    --v2-hero-bg: linear-gradient(180deg, #ffffff 0%, #e6f6f2 100%);
-    --v2-hero-border: rgba(255, 0, 91, 0.5);
-    --v2-hero-shadow: 0 16px 38px rgba(18, 165, 148, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.8);
-    --v2-field-ring: 0 0 0 3px rgba(255, 0, 91, 0.12);
+    --v2-track: rgba(16, 32, 24, 0.12);
+    --v2-shadow: 0 12px 26px rgba(15, 45, 35, 0.14), 0 3px 8px rgba(15, 45, 35, 0.10),
+      inset 0 1px 0 #ffffff, inset 0 -1px 0 rgba(16, 32, 24, 0.06);
+    --v2-surface-grad: linear-gradient(180deg, #ffffff 0%, #f6fbf8 50%, #e8f2ed 100%);
+    --v2-hero-bg: radial-gradient(120% 130% at 100% 0%, rgba(255, 0, 91, 0.16) 0%, rgba(255, 0, 91, 0) 50%),
+      linear-gradient(180deg, #ffffff 0%, #f0f9f5 55%, #dff2ea 100%);
+    --v2-hero-border: rgba(255, 0, 91, 0.55);
+    --v2-hero-shadow: 0 16px 36px rgba(255, 0, 91, 0.16), 0 6px 16px rgba(18, 165, 148, 0.14),
+      inset 0 1px 0 #ffffff, inset 0 -1px 0 rgba(16, 32, 24, 0.05);
+    --v2-field-ring: 0 0 0 3px rgba(255, 0, 91, 0.14);
   }
 }
 
@@ -469,17 +475,23 @@ html:root[data-visual="v2"] .v2-tile-primary {
   border-color: color-mix(in srgb, var(--p-outline) 55%, transparent);
   box-shadow: 0 14px 30px color-mix(in srgb, var(--p-outline) 12%, transparent);
 }
-/* Светлая тема: розовое свечение ярлыков заметнее (на белом 12% почти не видно) */
+/* Светлая тема: розовое свечение ярлыков + объём (выпуклая плитка) */
 html:root[data-visual="v2"][data-theme="light"] .v2-tile-primary {
-  border-color: color-mix(in srgb, var(--p-outline) 50%, transparent);
+  border-color: color-mix(in srgb, var(--p-outline) 55%, transparent);
   box-shadow: 0 10px 22px color-mix(in srgb, var(--p-outline) 10%, transparent),
-    0 2px 6px color-mix(in srgb, var(--p-outline) 4%, transparent);
+    0 2px 6px color-mix(in srgb, var(--p-outline) 4%, transparent),
+    0 6px 14px rgba(15, 45, 35, 0.10),
+    inset 0 1px 0 #ffffff,
+    inset 0 -1px 0 rgba(16, 32, 24, 0.06);
 }
 @media (prefers-color-scheme: light) {
   html:root[data-visual="v2"]:not([data-theme]) .v2-tile-primary {
-    border-color: color-mix(in srgb, var(--p-outline) 50%, transparent);
+    border-color: color-mix(in srgb, var(--p-outline) 55%, transparent);
     box-shadow: 0 10px 22px color-mix(in srgb, var(--p-outline) 10%, transparent),
-      0 2px 6px color-mix(in srgb, var(--p-outline) 4%, transparent);
+      0 2px 6px color-mix(in srgb, var(--p-outline) 4%, transparent),
+      0 6px 14px rgba(15, 45, 35, 0.10),
+      inset 0 1px 0 #ffffff,
+      inset 0 -1px 0 rgba(16, 32, 24, 0.06);
   }
 }
 html:root[data-visual="v2"] .v2-tile-badge {
@@ -741,22 +753,22 @@ html:root[data-visual="v2"] .v2-splash-ver {
 /* Светлая тема: загрузочный экран — мягкая «аврора»: розовый ореол сверху, лаймовый снизу */
 html:root[data-visual="v2"][data-theme="light"] .v2-splash {
   background:
-    radial-gradient(95% 60% at 100% 0%, color-mix(in srgb, var(--p-outline) 24%, transparent) 0%, transparent 62%),
-    radial-gradient(90% 60% at 0% 100%, color-mix(in srgb, var(--p-circle) 22%, transparent) 0%, transparent 62%),
-    linear-gradient(180deg, #ffffff 0%, #f2f9f6 48%, #dff1e9 100%);
+    radial-gradient(95% 62% at 100% 0%, color-mix(in srgb, var(--p-outline) 36%, transparent) 0%, transparent 66%),
+    radial-gradient(95% 62% at 0% 100%, color-mix(in srgb, var(--p-circle) 34%, transparent) 0%, transparent 66%),
+    linear-gradient(180deg, #ffffff 0%, #eff8f5 45%, #d9efe6 100%);
 }
 html:root[data-visual="v2"][data-theme="light"] .v2-splash-glow {
-  background: radial-gradient(70% 46% at 50% 6%, color-mix(in srgb, var(--p-outline) 16%, transparent) 0%, transparent 72%);
+  background: radial-gradient(70% 46% at 50% 6%, color-mix(in srgb, var(--p-outline) 20%, transparent) 0%, transparent 72%);
 }
 @media (prefers-color-scheme: light) {
   html:root[data-visual="v2"]:not([data-theme]) .v2-splash {
     background:
-      radial-gradient(95% 60% at 100% 0%, color-mix(in srgb, var(--p-outline) 24%, transparent) 0%, transparent 62%),
-      radial-gradient(90% 60% at 0% 100%, color-mix(in srgb, var(--p-circle) 22%, transparent) 0%, transparent 62%),
-      linear-gradient(180deg, #ffffff 0%, #f2f9f6 48%, #dff1e9 100%);
+      radial-gradient(95% 62% at 100% 0%, color-mix(in srgb, var(--p-outline) 36%, transparent) 0%, transparent 66%),
+      radial-gradient(95% 62% at 0% 100%, color-mix(in srgb, var(--p-circle) 34%, transparent) 0%, transparent 66%),
+      linear-gradient(180deg, #ffffff 0%, #eff8f5 45%, #d9efe6 100%);
   }
   html:root[data-visual="v2"]:not([data-theme]) .v2-splash-glow {
-    background: radial-gradient(70% 46% at 50% 6%, color-mix(in srgb, var(--p-outline) 16%, transparent) 0%, transparent 72%);
+    background: radial-gradient(70% 46% at 50% 6%, color-mix(in srgb, var(--p-outline) 20%, transparent) 0%, transparent 72%);
   }
 }
 
@@ -974,4 +986,154 @@ html:root[data-visual="v2"] .v2-ready-row {
 html:root[data-visual="v2"][data-theme="light"] .fg-line-accent { color: #4c8a00 !important; }
 @media (prefers-color-scheme: light) {
   html:root[data-visual="v2"]:not([data-theme]) .fg-line-accent { color: #4c8a00 !important; }
+}
+
+/* ---------- 10. Светлая тема: объём и неон (выпуклость и свечение, как в тёмной) ---------- */
+html:root[data-visual="v2"][data-theme="light"] .v2-tile-badge,
+html:root[data-visual="v2"][data-theme="light"] .fg-circle,
+html:root[data-visual="v2"][data-theme="light"] .fg-hubcard > span:first-child {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--p-circle) 80%, #fff) 0%,
+    var(--p-circle) 55%,
+    color-mix(in srgb, var(--p-circle) 80%, #000) 100%) !important;
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--p-circle) 42%, transparent),
+    0 2px 4px rgba(15, 45, 35, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.16);
+}
+html:root[data-visual="v2"][data-theme="light"] .v2-wd-today {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--p-circle) 80%, #fff) 0%,
+    var(--p-circle) 55%,
+    color-mix(in srgb, var(--p-circle) 80%, #000) 100%);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--p-circle) 48%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+}
+html:root[data-visual="v2"][data-theme="light"] .v2-splash-start {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--p-circle) 80%, #fff) 0%,
+    var(--p-circle) 55%,
+    color-mix(in srgb, var(--p-circle) 80%, #000) 100%);
+  box-shadow: 0 12px 26px color-mix(in srgb, var(--p-circle) 40%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+}
+html:root[data-visual="v2"][data-theme="light"] .v2-iconbtn {
+  background: linear-gradient(180deg, #ffffff 0%, #edf4f0 100%);
+  box-shadow: 0 4px 10px rgba(15, 45, 35, 0.12),
+    inset 0 1px 0 #ffffff,
+    inset 0 -1px 0 rgba(16, 32, 24, 0.06);
+}
+html:root[data-visual="v2"][data-theme="light"] .v2-water-badge {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--p-outline) 7%, #fff) 0%, var(--v2-a-soft) 100%);
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--p-outline) 16%, transparent),
+    inset 0 1px 0 #ffffff;
+}
+html:root[data-visual="v2"][data-theme="light"] .v2-pillbtn {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--p-outline) 5%, #fff) 0%, var(--v2-a-soft) 100%);
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--p-outline) 18%, transparent),
+    inset 0 1px 0 #ffffff;
+}
+html:root[data-visual="v2"][data-theme="light"] .v2-cover {
+  background: linear-gradient(180deg, #ffffff 0%, #e8f2ed 100%);
+  box-shadow: inset 0 1px 0 #ffffff, inset 0 -1px 0 rgba(16, 32, 24, 0.06);
+}
+html:root[data-visual="v2"][data-theme="light"] .v2-playbtn {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--p-outline) 76%, #fff) 0%,
+    var(--p-outline) 55%,
+    color-mix(in srgb, var(--p-outline) 82%, #000) 100%);
+  box-shadow: 0 10px 22px color-mix(in srgb, var(--p-outline) 36%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+html:root[data-visual="v2"][data-theme="light"] .v2-btn-ghost,
+html:root[data-visual="v2"][data-theme="light"] .v2-coach-btn,
+html:root[data-visual="v2"][data-theme="light"] .fg-coach-btn {
+  background: linear-gradient(180deg, #ffffff 0%, #eef5f1 100%) !important;
+  border-color: var(--v2-hair-strong) !important;
+  box-shadow: 0 4px 10px rgba(15, 45, 35, 0.10),
+    inset 0 1px 0 #ffffff,
+    inset 0 -1px 0 rgba(16, 32, 24, 0.06);
+}
+html:root[data-visual="v2"][data-theme="light"] .v2-bar > i {
+  box-shadow: 0 0 10px color-mix(in srgb, var(--p-circle) 45%, transparent);
+}
+html:root[data-visual="v2"][data-theme="light"] .v2-bar-pink > i {
+  box-shadow: 0 0 10px color-mix(in srgb, var(--p-outline) 40%, transparent);
+}
+@media (prefers-color-scheme: light) {
+  html:root[data-visual="v2"]:not([data-theme]) .v2-tile-badge,
+  html:root[data-visual="v2"]:not([data-theme]) .fg-circle,
+  html:root[data-visual="v2"]:not([data-theme]) .fg-hubcard > span:first-child {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--p-circle) 80%, #fff) 0%,
+      var(--p-circle) 55%,
+      color-mix(in srgb, var(--p-circle) 80%, #000) 100%) !important;
+    box-shadow: 0 6px 14px color-mix(in srgb, var(--p-circle) 42%, transparent),
+      0 2px 4px rgba(15, 45, 35, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.16);
+  }
+  html:root[data-visual="v2"]:not([data-theme]) .v2-wd-today {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--p-circle) 80%, #fff) 0%,
+      var(--p-circle) 55%,
+      color-mix(in srgb, var(--p-circle) 80%, #000) 100%);
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--p-circle) 48%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+  }
+  html:root[data-visual="v2"]:not([data-theme]) .v2-splash-start {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--p-circle) 80%, #fff) 0%,
+      var(--p-circle) 55%,
+      color-mix(in srgb, var(--p-circle) 80%, #000) 100%);
+    box-shadow: 0 12px 26px color-mix(in srgb, var(--p-circle) 40%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+  }
+  html:root[data-visual="v2"]:not([data-theme]) .v2-iconbtn {
+    background: linear-gradient(180deg, #ffffff 0%, #edf4f0 100%);
+    box-shadow: 0 4px 10px rgba(15, 45, 35, 0.12),
+      inset 0 1px 0 #ffffff,
+      inset 0 -1px 0 rgba(16, 32, 24, 0.06);
+  }
+  html:root[data-visual="v2"]:not([data-theme]) .v2-water-badge {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--p-outline) 7%, #fff) 0%, var(--v2-a-soft) 100%);
+    box-shadow: 0 4px 10px color-mix(in srgb, var(--p-outline) 16%, transparent),
+      inset 0 1px 0 #ffffff;
+  }
+  html:root[data-visual="v2"]:not([data-theme]) .v2-pillbtn {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--p-outline) 5%, #fff) 0%, var(--v2-a-soft) 100%);
+    box-shadow: 0 4px 10px color-mix(in srgb, var(--p-outline) 18%, transparent),
+      inset 0 1px 0 #ffffff;
+  }
+  html:root[data-visual="v2"]:not([data-theme]) .v2-cover {
+    background: linear-gradient(180deg, #ffffff 0%, #e8f2ed 100%);
+    box-shadow: inset 0 1px 0 #ffffff, inset 0 -1px 0 rgba(16, 32, 24, 0.06);
+  }
+  html:root[data-visual="v2"]:not([data-theme]) .v2-playbtn {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--p-outline) 76%, #fff) 0%,
+      var(--p-outline) 55%,
+      color-mix(in srgb, var(--p-outline) 82%, #000) 100%);
+    box-shadow: 0 10px 22px color-mix(in srgb, var(--p-outline) 36%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  html:root[data-visual="v2"]:not([data-theme]) .v2-btn-ghost,
+  html:root[data-visual="v2"]:not([data-theme]) .v2-coach-btn,
+  html:root[data-visual="v2"]:not([data-theme]) .fg-coach-btn {
+    background: linear-gradient(180deg, #ffffff 0%, #eef5f1 100%) !important;
+    border-color: var(--v2-hair-strong) !important;
+    box-shadow: 0 4px 10px rgba(15, 45, 35, 0.10),
+      inset 0 1px 0 #ffffff,
+      inset 0 -1px 0 rgba(16, 32, 24, 0.06);
+  }
+  html:root[data-visual="v2"]:not([data-theme]) .v2-bar > i {
+    box-shadow: 0 0 10px color-mix(in srgb, var(--p-circle) 45%, transparent);
+  }
+  html:root[data-visual="v2"]:not([data-theme]) .v2-bar-pink > i {
+    box-shadow: 0 0 10px color-mix(in srgb, var(--p-outline) 40%, transparent);
+  }
 }
