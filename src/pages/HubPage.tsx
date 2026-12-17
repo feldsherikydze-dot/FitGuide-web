@@ -523,7 +523,7 @@ export function HubPage() {
           )}
 
           {/* Ярлыки */}
-          <div ref={gridRef} className="grid grid-cols-2 -mx-2">
+          <div ref={gridRef} className={clsx('grid grid-cols-2 -mx-2', v2 && 'v2-tiles')}>
             {tools.map((tool, idx) => (
               <div
                 key={tool.key}

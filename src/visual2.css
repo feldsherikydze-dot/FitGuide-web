@@ -461,6 +461,10 @@ html:root[data-visual="v2"] .v2-tile {
   color: var(--color-text-main);
   box-shadow: var(--v2-shadow);
 }
+html:root[data-visual="v2"] .v2-tiles { grid-auto-rows: 1fr; }
+html:root[data-visual="v2"] .v2-tiles > div { display: flex; }
+html:root[data-visual="v2"] .v2-tiles .fg-drag-tile { flex: 1 1 auto; min-width: 0; display: flex; }
+html:root[data-visual="v2"] .v2-tiles .fg-drag-tile > .v2-tile { flex: 1 1 auto; height: auto; }
 html:root[data-visual="v2"] .v2-tile-primary {
   border-color: color-mix(in srgb, var(--p-outline) 55%, transparent);
   box-shadow: 0 14px 30px color-mix(in srgb, var(--p-outline) 12%, transparent);
