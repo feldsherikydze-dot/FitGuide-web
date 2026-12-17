@@ -93,9 +93,11 @@ export function ExerciseDetailPage() {
     navigate(`/workout?${qs.toString()}`);
   };
 
+  // Карточки — как MaterialCardView в BaseActivity.tintSubtree: фон ярлыков (B),
+  // обводка контуром (A), надписи внутри — авто-контраст к заливке.
   const cardStyle = {
-    background: 'var(--color-surface)',
-    border: '1px solid var(--color-outline)',
+    background: 'var(--p-labels)',
+    border: '1px solid var(--p-outline)',
   } as const;
 
   const labelStyle = {
@@ -155,12 +157,12 @@ export function ExerciseDetailPage() {
                 className="flex-shrink-0 mt-0.5"
                 style={{ color: 'var(--p-labels-text)' }}
               />
-              <span className="text-[15px] leading-snug" style={{ color: 'var(--color-text-main)' }}>
+              <span className="text-[15px] leading-snug" style={{ color: 'var(--p-on-labels)' }}>
                 {ex.equipment}
               </span>
             </div>
             <div className="mt-3" style={labelStyle}>Целевая мышца</div>
-            <div className="mt-1.5 text-[15px] leading-snug" style={{ color: 'var(--color-text-main)' }}>
+            <div className="mt-1.5 text-[15px] leading-snug" style={{ color: 'var(--p-on-labels)' }}>
               {humanMuscle(ex.target)}
             </div>
           </div>
@@ -176,7 +178,7 @@ export function ExerciseDetailPage() {
           {subgroup && (
             <>
               <div style={labelStyle}>Зона (пучок)</div>
-              <div className="mt-1.5 text-[15px]" style={{ color: 'var(--color-text-main)' }}>
+              <div className="mt-1.5 text-[15px]" style={{ color: 'var(--p-on-labels)' }}>
                 {subgroup.name} — {subgroup.muscles}
               </div>
             </>
@@ -188,19 +190,19 @@ export function ExerciseDetailPage() {
                 <span className="text-[19px] tracking-[0.08em]" style={{ color: 'var(--p-labels-text)' }}>
                   {ratingStars(ex.rating)}
                 </span>
-                <span className="text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
+                <span className="text-[13px]" style={{ color: 'var(--p-on-labels-soft)' }}>
                   {ratingText(ex.rating)} из 6
                 </span>
               </div>
               {!!ex.ratingWhy && (
-                <div className="mt-1 text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
+                <div className="mt-1 text-[13px]" style={{ color: 'var(--p-on-labels-soft)' }}>
                   {ex.ratingWhy}
                 </div>
               )}
             </>
           )}
           <div className="mt-4" style={labelStyle}>Вспомогательные мышцы</div>
-          <div className="mt-1.5 text-[15px]" style={{ color: 'var(--color-text-main)' }}>
+          <div className="mt-1.5 text-[15px]" style={{ color: 'var(--p-on-labels)' }}>
             {ex.secondaryMuscles?.length ? ex.secondaryMuscles.join(', ') : 'Нет'}
           </div>
         </div>
@@ -211,7 +213,7 @@ export function ExerciseDetailPage() {
             <div style={labelStyle}>Описание</div>
             <div
               className="mt-1.5 text-[15px] whitespace-pre-line"
-              style={{ color: 'var(--color-text-main)', lineHeight: 1.45 }}
+              style={{ color: 'var(--p-on-labels)', lineHeight: 1.45 }}
             >
               {ex.description}
             </div>
@@ -222,12 +224,12 @@ export function ExerciseDetailPage() {
         {hasBiomech && (
           <div
             className="rounded-[18px] p-[18px]"
-            style={{ background: 'var(--color-surface-variant)' }}
+            style={cardStyle}
           >
             <div style={labelStyle}>Биомеханика / ЭМГ</div>
             <div
               className="mt-1.5 text-[14px]"
-              style={{ color: 'var(--color-text-main)', lineHeight: 1.45 }}
+              style={{ color: 'var(--p-on-labels)', lineHeight: 1.45 }}
             >
               {ex.biomech}
             </div>
@@ -238,14 +240,14 @@ export function ExerciseDetailPage() {
         {hasProgram && (
           <div
             className="rounded-[18px] p-[18px]"
-            style={{ background: 'var(--color-surface-variant)' }}
+            style={cardStyle}
           >
             <div style={labelStyle}>Программа</div>
-            <div className="mt-2 text-[17px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+            <div className="mt-2 text-[17px] font-bold" style={{ color: 'var(--p-on-labels)' }}>
               {setsText}
             </div>
             {!!ex.rest && (
-              <div className="mt-0.5 text-[14px]" style={{ color: 'var(--color-text-secondary)' }}>
+              <div className="mt-0.5 text-[14px]" style={{ color: 'var(--p-on-labels-soft)' }}>
                 Отдых: {ex.rest}
               </div>
             )}
@@ -312,7 +314,7 @@ export function ExerciseDetailPage() {
               </a>
             ))}
           </div>
-          <div className="mt-2 text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
+          <div className="mt-2 text-[12px]" style={{ color: 'var(--p-on-labels-soft)' }}>
             Откроется подборка по названию упражнения.
           </div>
         </div>
@@ -320,7 +322,7 @@ export function ExerciseDetailPage() {
         {/* Техника выполнения */}
         {ex.steps?.length > 0 && (
           <>
-            <div className="pt-3 text-[16px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+            <div className="pt-3 text-[16px] font-bold" style={{ color: 'var(--p-labels-text)' }}>
               Техника выполнения
             </div>
             <div className="space-y-3">
@@ -419,13 +421,13 @@ function ExerciseHistoryCard({ name, onTrain }: { name: string; onTrain?: () => 
 
   return (
     <div>
-      <div className="pt-3 text-[16px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+      <div className="pt-3 text-[16px] font-bold" style={{ color: 'var(--p-labels-text)' }}>
         История упражнения
       </div>
       <div className="rounded-[18px] p-[18px]" style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)' }}>
         {sessions.length === 0 ? (
           <>
-            <div className="text-[13px] leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
+            <div className="text-[13px] leading-relaxed" style={{ color: 'var(--p-on-labels-soft)' }}>
               Здесь появятся ваши подходы, график e1RM и динамика. Выполните упражнение в тренировке — карточка оживёт.
             </div>
             {onTrain && (
@@ -436,7 +438,7 @@ function ExerciseHistoryCard({ name, onTrain }: { name: string; onTrain?: () => 
           </>
         ) : (
           <>
-            <div className="text-[13px] leading-relaxed" style={{ color: 'var(--color-text-main)' }}>
+            <div className="text-[13px] leading-relaxed" style={{ color: 'var(--p-on-labels)' }}>
               {best > 0 && <div>Лучший e1RM: <b>{fmt(best)} кг</b></div>}
               {last && <div className="mt-0.5">Последний раз: {rowText(last)}</div>}
             </div>
@@ -478,7 +480,7 @@ function ExerciseHistoryCard({ name, onTrain }: { name: string; onTrain?: () => 
             )}
             <div className="mt-2.5 space-y-1">
               {sessions.slice(-5).reverse().map((s, i) => (
-                <div key={i} className="text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
+                <div key={i} className="text-[12px]" style={{ color: 'var(--p-on-labels-soft)' }}>
                   {rowText(s)}
                 </div>
               ))}

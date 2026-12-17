@@ -138,10 +138,10 @@ function MiniBtn({ children, onClick, disabled, size = 24, radius = 12, fontSize
   );
 }
 
-/** Карточка редактора — createCard(): colorSurface, обводка outline, радиус 12. */
+/** Карточка редактора — createCard(): colorSurface, обводка контуром палитры (A), радиус 12. */
 const CARD: React.CSSProperties = {
   background: 'var(--color-surface)',
-  border: '1px solid var(--color-outline)',
+  border: '1px solid var(--p-outline)',
   borderRadius: 12,
 };
 

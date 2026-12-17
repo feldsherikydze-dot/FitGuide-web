@@ -32,8 +32,8 @@ export function MovementPhases({ artId, variant = 'card', onZoom }: {
     <div
       className={small ? 'rounded-[12px] px-2 py-2' : 'rounded-[18px] px-3 py-3'}
       style={{
-        background: 'var(--color-surface)',
-        border: small ? 'none' : '1px solid var(--color-outline)',
+        background: 'var(--p-labels)',
+        border: small ? 'none' : '1px solid var(--p-outline)',
       }}
     >
       <div className={small ? 'flex gap-2' : 'flex gap-3'}>
@@ -52,7 +52,7 @@ export function MovementPhases({ artId, variant = 'card', onZoom }: {
                 className={small
                   ? 'text-center text-[10px] font-semibold uppercase tracking-[0.08em] mb-0.5'
                   : 'text-center text-[11px] font-semibold uppercase tracking-[0.08em]'}
-                style={{ color: 'var(--color-text-secondary)' }}
+                style={{ color: 'var(--p-on-labels-soft)' }}
               >
                 {f.label}
               </div>
@@ -100,16 +100,16 @@ export function MovementZoom({ artId, frame, onClose }: {
     >
       <div
         className="w-full max-w-md rounded-2xl p-4"
-        style={{ background: 'var(--color-surface)' }}
+        style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)' }}
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-2">
           <div className="text-[13px] font-semibold uppercase tracking-[0.08em]"
-            style={{ color: 'var(--color-text-secondary)' }}>
+            style={{ color: 'var(--p-on-labels-soft)' }}>
             {label}
           </div>
           <button onClick={onClose} className="text-[22px] leading-none px-1"
-            style={{ color: 'var(--color-text-secondary)' }} aria-label="Закрыть">×</button>
+            style={{ color: 'var(--p-on-labels-soft)' }} aria-label="Закрыть">×</button>
         </div>
         <img src={src} alt={label} className="fg-move-img fg-move-img-zoom" draggable={false} />
       </div>

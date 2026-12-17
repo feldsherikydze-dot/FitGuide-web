@@ -22,6 +22,7 @@ import { MovementPhases, MovementZoom, type MoveFrame } from '../components/Move
 import { BodyMap } from '../components/BodyMap';
 import { movementArtId } from '../core/movement';
 import { buildExerciseIndex, pluralExercises } from '../core/exerciseIndex';
+import { contrastOn, slotColor, withAlpha } from '../core/palette';
 import { useExercises } from '../hooks/useExercises';
 import {
   clampNum, cleanNumInput, formatNumInput, parseNumInput, type NumKind,
@@ -68,10 +69,17 @@ function pluralSets(n: number): string {
 
 /** Плитка цифры в итоге тренировки. */
 function SumStat({ value, label }: { value: string; label: string }) {
+  // Как styleStatTile в WorkoutActivity: заливка — onLabels с прозрачностью 0x12,
+  // обводка — контур (A) с прозрачностью 0x55.
+  const onLabels = contrastOn(slotColor('labelsButtons'));
+  const outline = slotColor('outline');
   return (
     <div
       className="rounded-[14px] px-3 py-2.5"
-      style={{ background: 'var(--color-surface)', border: '1px solid var(--color-outline)' }}
+      style={{
+        background: withAlpha(onLabels, 0x12 / 255),
+        border: `1px solid ${withAlpha(outline, 0x55 / 255)}`,
+      }}
     >
       <div className="text-[19px] font-bold leading-tight fg-tnum" style={{ color: 'var(--p-circle)' }}>
         {value}
