@@ -64,7 +64,6 @@ function Figure({ view, primary, secondary, levels, height, accent }: {
           d={d}
           fill={accent}
           fillOpacity={0.3}
-          style={{ filter: `drop-shadow(0 0 1.5px ${accent})` }}
         />
       )))}
       {primary.map(icon => {
@@ -76,7 +75,6 @@ function Figure({ view, primary, secondary, levels, height, accent }: {
             key={`p-${icon}-${i}`}
             d={d}
             fill={color}
-            style={{ filter: `drop-shadow(0 0 2.5px ${color})` }}
           />
         ));
       })}

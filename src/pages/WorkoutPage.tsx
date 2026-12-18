@@ -1066,12 +1066,7 @@ export function WorkoutPage() {
           <button onClick={() => setExitOpen(true)} className="v2-iconbtn" aria-label="Назад">
             <ChevronLeft size={20} />
           </button>
-          <div className="flex-1 min-w-0">
-            <div className="v2-app-title truncate">{dayTitle || 'Тренировка'}</div>
-            <div className="text-[11.5px] truncate" style={{ color: 'var(--color-text-secondary)' }}>
-              {program ? program.name : 'Тренировка'}
-            </div>
-          </div>
+          <div className="flex-1" />
           <span className="v2-timer-chip"><i /><span className="tabular-nums">{fmt(elapsed)}</span></span>
           <button onClick={() => setFinishOpen(true)} className="v2-iconbtn" aria-label="Завершить тренировку">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -1102,6 +1097,13 @@ export function WorkoutPage() {
       <div className={v2 ? 'flex-1 overflow-y-auto px-4 pb-8' : 'flex-1 overflow-y-auto px-6 pb-8'}>
         {v2 ? (
           <>
+            {/* Название — под кнопками и таймером: на узком экране не режется между ними */}
+            <div className="v2-wk-headline">
+              <div className="v2-wk-headline-day">{dayTitle || program.name || 'Тренировка'}</div>
+              {dayTitle && program?.name && dayTitle !== program.name && (
+                <div className="v2-wk-headline-prog">{program.name}</div>
+              )}
+            </div>
             {checkin && delta !== 0 && (
               <div className="text-[12px] py-1" style={{ color: 'var(--v2-danger)' }}>
                 Разгрузка или низкая готовность: вес и объём скорректированы.
@@ -1111,17 +1113,20 @@ export function WorkoutPage() {
               <div className="v2-kicker">Упражнение {idx + 1} из {session.items.length}</div>
               <h2>{curItem.exercise}</h2>
             </div>
-            <div className="flex flex-wrap items-center gap-2 mt-2.5">
-              <button onClick={() => setHintOpen(true)} className="v2-chip-ghost">
-                <Play size={12} /> Техника · видео
-              </button>
-              {oneRmValue > 0 && (
-                <span className="v2-chip-ghost tabular-nums">1ПМ ≈ {fmtKg(oneRmValue)} кг</span>
-              )}
-              <button onClick={() => setSwapOpen(true)} className="v2-chip-ghost">Заменить упражнение</button>
-              {!cardio && (
-                <button onClick={() => setWeightsOpen(true)} className="v2-chip-ghost">Рабочие веса от 1ПМ</button>
-              )}
+            {/* Действия: «Техника · видео» по центру, ниже одной строкой «Заменить» и «Рабочие веса» */}
+            <div className="v2-wk-actions">
+              <div className="v2-wk-actions-top">
+                <button onClick={() => setHintOpen(true)} className="v2-chip-ghost">
+                  <Play size={12} /> Техника · видео
+                </button>
+              </div>
+              <div className="v2-wk-actions-row">
+                <button onClick={() => setSwapOpen(true)} className="v2-chip-ghost">Заменить упражнение</button>
+                {!cardio && (
+                  <button onClick={() => setWeightsOpen(true)} className="v2-chip-ghost">Рабочие веса от 1ПМ</button>
+                )}
+              </div>
+              {oneRmValue > 0 && <div className="v2-wk-onerm">1ПМ ≈ {fmtKg(oneRmValue)} кг</div>}
             </div>
             {warmup && <div className="v2-muted" style={{ marginTop: 8 }}>{warmup}</div>}
             {nextPreview && <div className="v2-muted" style={{ marginTop: 6 }}>{nextPreview}</div>}

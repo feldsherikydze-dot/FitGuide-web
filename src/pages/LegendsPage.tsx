@@ -32,6 +32,7 @@ export function LegendsPage() {
   const { profile } = useProfileStore();
   const { db } = useExercises();
   const [toast, setToast] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const hasGender = !!profile?.gender;
   const [mineOnly, setMineOnly] = useState(hasGender);
   const catalog = mineOnly && hasGender
@@ -99,7 +100,11 @@ export function LegendsPage() {
             );
           })}
         </div>
-        {catalog.map(p => (
+        {catalog.map(p => {
+          // Предпросмотр состава: ровно то, что добавит кнопка (план легенды).
+          const preview = openId === p.id ? buildLegendProgram(p, db) : null;
+          const open = openId === p.id;
+          return (
           <div key={p.id} className="mb-2.5 p-4 rounded-[20px]"
             style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)' }}>
             <div className="text-[18px] font-bold" style={{ color: 'var(--color-text-main)' }}>{p.name}</div>
@@ -119,14 +124,49 @@ export function LegendsPage() {
               {p.description}
             </p>
             <button
-              onClick={() => choose(p)}
-              className="mt-2.5 px-2 py-1.5 text-[15px] font-bold active:opacity-70"
+              type="button"
+              aria-expanded={open}
+              onClick={() => setOpenId(open ? null : p.id)}
+              className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold active:opacity-70"
               style={{ color: 'var(--p-labels-text)' }}
             >
-              Добавить «{p.name}»
+              {open ? 'Свернуть состав' : 'Состав программы'}
+              <span aria-hidden="true" className="inline-block transition-transform"
+                style={{ transform: open ? 'rotate(180deg)' : 'none' }}>▾</span>
             </button>
+            {open && (
+              <div className="mt-1.5 rounded-[14px] p-3"
+                style={{ border: '1px solid var(--p-outline)', background: 'var(--p-labels)' }}>
+                {preview ? preview.phases[0].days.map((d, di) => (
+                  <div key={`${p.id}-${di}`} className={di ? 'mt-2.5' : ''}>
+                    <div className="text-[13px] font-bold" style={{ color: 'var(--color-text-main)' }}>{d.title}</div>
+                    <ul className="mt-1 space-y-0.5">
+                      {d.slots.map((s, si) => (
+                        <li key={si} className="text-[12.5px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
+                          {s.exercise} — {s.sets}×{s.reps}{s.rest ? ` · отдых ${s.rest}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )) : (
+                  <div className="text-[12.5px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
+                    Состав подбирается генератором под профиль — покажется после добавления в перечень.
+                  </div>
+                )}
+              </div>
+            )}
+            <div>
+              <button
+                onClick={() => choose(p)}
+                className="mt-2.5 px-2 py-1.5 text-[15px] font-bold active:opacity-70"
+                style={{ color: 'var(--p-labels-text)' }}
+              >
+                Добавить «{p.name}»
+              </button>
+            </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {toast && (

@@ -33,7 +33,7 @@ export function MuscleIcon({ name, height = 150, className }: {
       >
         {body.map((d, i) => <path key={i} d={d} />)}
       </g>
-      <g fill="var(--p-circle)" style={{ filter: 'drop-shadow(0 0 2.5px var(--p-circle))' }}>
+      <g fill="var(--p-circle)">
         {fit.map((d, i) => <path key={i} d={d} />)}
       </g>
     </svg>
