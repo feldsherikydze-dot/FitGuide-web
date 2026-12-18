@@ -11,7 +11,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  slotColor, contrastOn, setSlotCustom, getSlotCustom, subscribePalette,
+  slotColor, contrastOn, setSlotCustom, getSlotCustom, subscribePalette, paletteSlotColor,
   type SlotName,
 } from '../core/palette';
 
@@ -149,7 +149,7 @@ export function PaletteSettings() {
   const openPicker = (slot: SlotName) => {
     // Свой цвет текущей темы; в светлой незаданные A/C/D наследуют тёмные.
     const custom = getSlotCustom(slot);
-    const hsv = rgbToHsv(custom || slotColor(slot));
+    const hsv = rgbToHsv(custom || paletteSlotColor(slot));
     setHue(hsv.h);
     setSat(hsv.s);
     setVal(hsv.v || 1);
@@ -168,7 +168,7 @@ export function PaletteSettings() {
           // статический textMain 3dp; глиф — контраст к заливке, а без цвета — textMain.
           // Исключение — «Надписи»: в Android для (D) цвет передаётся всегда (незаданный
           // повторяет контур), поэтому свотч залит им и глиф контрастен к нему.
-          const fill = custom || (slot.id === 'labelsText' ? slotColor('labelsText') : null);
+          const fill = custom || (slot.id === 'labelsText' ? paletteSlotColor('labelsText') : null);
           const bg = fill || 'var(--color-surface)';
           const fg = fill ? contrastOn(fill) : 'var(--color-text-main)';
           return (

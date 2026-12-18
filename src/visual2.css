@@ -96,6 +96,112 @@ html:root[data-visual="v2"][data-theme="light"] {
   }
 }
 
+/* ---------- 1b. Мост старых страниц: слоты B/D → поверхности и текст v2 ----------
+   Страницы, которые ещё не переписаны на v2-разметку, рисуют карточки и
+   заголовки слотами палитры B (--p-labels) и D (--p-labels-text). Под
+   data-visual="v2" перекрашиваем их в поверхности/текст вида 2.0, а
+   акцент (A, --p-outline) и лайм (C, --p-circle) оставляем из палитры.
+   !important нужен, потому что usePaletteVars пишет слоты inline в <html>. */
+html:root[data-visual="v2"] {
+  --p-labels: #14181a !important;
+  --p-labels-text: #f1f4f3 !important;
+  --p-labels-text-soft: rgba(241, 244, 243, 0.70) !important;
+  --p-on-labels: #f1f4f3 !important;
+  --p-on-labels-soft: rgba(241, 244, 243, 0.70) !important;
+}
+html:root[data-visual="v2"][data-theme="light"] {
+  --p-labels: #ffffff !important;
+  --p-labels-text: #12171a !important;
+  --p-labels-text-soft: rgba(18, 23, 26, 0.70) !important;
+  --p-on-labels: #12171a !important;
+  --p-on-labels-soft: rgba(18, 23, 26, 0.70) !important;
+}
+@media (prefers-color-scheme: light) {
+  html:root[data-visual="v2"]:not([data-theme]) {
+    --p-labels: #ffffff !important;
+    --p-labels-text: #12171a !important;
+    --p-labels-text-soft: rgba(18, 23, 26, 0.70) !important;
+    --p-on-labels: #12171a !important;
+    --p-on-labels-soft: rgba(18, 23, 26, 0.70) !important;
+  }
+}
+
+/* Карточки старых экранов (inline background: var(--p-labels)) → поверхность v2 */
+html:root[data-visual="v2"] [style*="background: var(--p-labels)"] {
+  background: var(--v2-surface-grad) !important;
+  border-color: var(--v2-hair) !important;
+  box-shadow: var(--v2-shadow);
+}
+/* То же для Tailwind-классов bg-[var(--p-labels)] */
+html:root[data-visual="v2"] [class*="bg-[var(--p-labels)]"] {
+  background: var(--v2-surface-grad) !important;
+  box-shadow: var(--v2-shadow);
+}
+html:root[data-visual="v2"] [class*="bg-[var(--p-labels)]"][class*="border-[var(--p-outline)]"] {
+  border-color: var(--v2-hair) !important;
+}
+
+/* Тонкие inline-обводки старых страниц (чипы, поля, карточки) → волосяная v2.
+   Толстые 2px (выбранный день календаря, рамка миниатюры) не трогаем. */
+html:root[data-visual="v2"] [style*="border: 1px solid"],
+html:root[data-visual="v2"] [style*="border: 1.5px solid"],
+html:root[data-visual="v2"] [style*="border: 2px solid var(--p-outline)"],
+html:root[data-visual="v2"] [style*="border-color: var(--p-outline)"],
+html:root[data-visual="v2"] [style*="border-color: rgb("],
+html:root[data-visual="v2"] [class*="border-[var(--p-outline)]"] {
+  border-color: var(--v2-hair-strong) !important;
+}
+/* Активные чипы старого стиля (заливка C) — без обводки, как .v2-chip-lime */
+html:root[data-visual="v2"] [style*="background: var(--p-circle)"] {
+  border-color: transparent !important;
+}
+/* Поля с inline-рамкой: фон v2-поля вместо сплошной заливки B */
+html:root[data-visual="v2"] input[style*="border:"]:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+html:root[data-visual="v2"] select[style*="border:"],
+html:root[data-visual="v2"] textarea[style*="border:"] {
+  background-color: var(--v2-field) !important;
+}
+
+/* Шапка PageHeader → v2- appbar: круглая кнопка «назад» с волосяной обводкой */
+html:root[data-visual="v2"] .fg-pagehead { padding: 8px 12px 6px; }
+html:root[data-visual="v2"] .fg-pagehead > button:first-child {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 50%;
+  border: 1px solid var(--v2-hair);
+  background: var(--v2-surface-2);
+}
+html:root[data-visual="v2"] .fg-pagehead > button:first-child:active { filter: brightness(1.15); }
+html:root[data-visual="v2"] .fg-pagehead > button:first-child svg {
+  width: 20px;
+  height: 20px;
+  stroke: var(--color-text-main) !important;
+}
+html:root[data-visual="v2"] .fg-pagehead > button:not(:first-child) {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 50%;
+  border: 1px solid var(--v2-hair);
+  background: var(--v2-surface-2);
+}
+html:root[data-visual="v2"] .fg-pagehead > button:not(:first-child):active { filter: brightness(1.15); }
+html:root[data-visual="v2"] .fg-pagehead > div > div:first-child {
+  color: var(--color-text-main) !important;
+  letter-spacing: -0.01em;
+}
+/* Заголовок раздела хаба (HubSection) — v2-kicker */
+html:root[data-visual="v2"] .fg-hubsec {
+  margin-top: 20px;
+  margin-bottom: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary) !important;
+}
+
 /* ---------- 2. Базовые компоненты под v2 ---------- */
 
 /* Верхняя панель внутренних экранов: плоская, без лаймового градиента */
@@ -152,17 +258,30 @@ html:root[data-visual="v2"] .fg-wk-chip-on {
   font-weight: 700;
 }
 
-/* Поля ввода */
+/* Поля ввода (inline-палитра старых страниц перебивается через !important) */
 html:root[data-visual="v2"] .fg-input {
-  border: 1px solid var(--v2-hair);
+  border: 1px solid var(--v2-hair-strong) !important;
   border-radius: 16px;
-  background: var(--v2-field);
-  color: var(--color-text-main);
+  background: var(--v2-field) !important;
+  color: var(--color-text-main) !important;
 }
 html:root[data-visual="v2"] .fg-input:focus,
 html:root[data-visual="v2"] .fg-field:focus {
-  border-color: var(--p-outline);
-  box-shadow: var(--v2-field-ring);
+  border-color: var(--p-outline) !important;
+  box-shadow: var(--v2-field-ring) !important;
+}
+/* Чипы-табы Music: inline-стили (pchip) тоже переводим в v2 */
+html:root[data-visual="v2"] .fg-pchip {
+  background: transparent !important;
+  border: 1px solid var(--v2-hair-strong) !important;
+  color: var(--color-text-main) !important;
+  font-weight: 600;
+}
+html:root[data-visual="v2"] .fg-pchip[style*="background: var(--p-circle)"] {
+  background: var(--p-circle) !important;
+  border-color: transparent !important;
+  color: var(--v2-c-ink) !important;
+  font-weight: 700;
 }
 
 /* Плитки и кружки других хабов (Программы, Питание, Атлас…) */

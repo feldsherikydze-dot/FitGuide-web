@@ -22,6 +22,7 @@ import { GOALS, recommendDays } from '../core/goals';
 import { MOV } from '../data/types';
 import type { Assessment, Program } from '../data/types';
 import { slotColor, contrastOn, withAlpha } from '../core/palette';
+import { isV2 } from '../core/visual2';
 import { Toast, trimNum } from './progress/common';
 
 const STEPS = [
@@ -466,8 +467,8 @@ export function AssessmentPage() {
         </div>
         <button
           onClick={step === 'summary' ? finish : goNext}
-          className="mt-3 w-full min-h-12 rounded-[4px] text-[14px] font-bold uppercase tracking-[0.089em]"
-          style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
+          className={clsx('mt-3 w-full min-h-12 text-[14px] font-bold uppercase tracking-[0.089em]', isV2() ? 'v2-btn-primary' : 'rounded-[4px]')}
+          style={isV2() ? undefined : { background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
           {step === 'summary' ? 'Сохранить и к тренеру' : 'Дальше'}
         </button>
       </div>
@@ -502,6 +503,7 @@ function MeasureInput({ value, step, placeholder, onChange }: {
 }) {
   const labels = slotColor('labelsButtons');
   const outline = slotColor('outline');
+  const v2 = isV2();
   return (
     <input
       type="number" step={step} min="0" inputMode="decimal"
@@ -510,12 +512,12 @@ function MeasureInput({ value, step, placeholder, onChange }: {
       onChange={e => onChange(parseFloat(e.target.value) || 0)}
       className="w-full px-3 py-2 rounded-[14px] text-[14px] outline-none"
       style={{
-        background: labels,
-        border: `1.5px solid ${withAlpha(outline, 0.8)}`,
+        background: v2 ? 'var(--v2-field)' : labels,
+        border: v2 ? '1.5px solid var(--v2-hair-strong)' : `1.5px solid ${withAlpha(outline, 0.8)}`,
         color: 'var(--color-text-main)',
       }}
       onFocus={e => { e.currentTarget.style.borderColor = outline; }}
-      onBlur={e => { e.currentTarget.style.borderColor = withAlpha(outline, 0.8); }}
+      onBlur={e => { e.currentTarget.style.borderColor = v2 ? 'var(--v2-hair-strong)' : withAlpha(outline, 0.8); }}
     />
   );
 }
@@ -525,14 +527,15 @@ function Chip({ on, children, onClick }: { on: boolean; children: React.ReactNod
   const outline = slotColor('outline');
   const circle = slotColor('circleIcons');
   const labels = slotColor('labelsButtons');
+  const v2 = isV2();
   return (
     <button
       type="button"
       onClick={onClick}
       className="min-h-8 px-3 rounded-full text-[14px] leading-none active:opacity-80"
       style={{
-        background: on ? circle : labels,
-        border: `1px solid ${outline}`,
+        background: v2 ? (on ? circle : 'transparent') : (on ? circle : labels),
+        border: `1px solid ${v2 ? (on ? 'transparent' : 'var(--v2-hair-strong)') : outline}`,
         color: on ? contrastOn(circle) : contrastOn(labels),
       }}>
       {children}

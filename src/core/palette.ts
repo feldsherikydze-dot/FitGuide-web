@@ -9,7 +9,7 @@
 //
 // Текст НА ярлыке (B) и НА кругляшке (C) — не слот, а авто-контраст к заливке.
 
-import { getJSON, setJSON, KEYS } from './storage';
+import { getJSON, getString, setJSON, KEYS } from './storage';
 
 export const PALETTE_KEYS = ['emerald', 'ocean', 'indigo', 'berry', 'sunset', 'graphite', 'kolizey'] as const;
 export type PaletteKey = typeof PALETTE_KEYS[number];
@@ -204,7 +204,7 @@ export function darken(hex: string, factor = 0.82): string {
  * наследуют тёмный кастом, надписи (D) — авто-контраст к окнам. Иначе
  * получалась «светлая тема» с чёрными карточками и лаймовым текстом.
  */
-export function slotColor(slot: SlotName): string {
+function rawSlotColor(slot: SlotName): string {
   const light = activeTheme() === 'light';
   const custom = getSlotCustom(slot);
   if (custom) return custom;
@@ -218,13 +218,41 @@ export function slotColor(slot: SlotName): string {
       return PRIMARY_COLORS[state.slots.circleIcons] ?? PRIMARY_COLORS[0];
     case 'labelsText': {
       // В светлой теме надписи контрастны белым окнам, а не повторяют контур.
-      if (light) return contrastOn(slotColor('labelsButtons'));
+      if (light) return contrastOn(rawSlotColor('labelsButtons'));
       // (D) по умолчанию повторяет контур (A), как cacheText в ThemeManager.
       const idx = state.slots.labelsText;
-      if (idx === null) return slotColor('outline');
+      if (idx === null) return rawSlotColor('outline');
       return SECONDARY_COLORS[idx] ?? SECONDARY_COLORS[0];
     }
   }
+}
+
+/** Вид 2.0 включён? (тот же ключ, что в core/visual2.ts — без циклического импорта) */
+function v2On(): boolean {
+  try {
+    return getString('visual2', '0') === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Цвет слота для отрисовки. Под видом 2.0 окна (B) и надписи (D) — это
+ * поверхности и текст вида 2.0 (градиентные карточки, белые/тёмные буквы),
+ * а контур (A) и кругляшки (C) остаются из палитры владельца.
+ */
+export function slotColor(slot: SlotName): string {
+  if (v2On()) {
+    const light = activeTheme() === 'light';
+    if (slot === 'labelsButtons') return light ? '#ffffff' : '#14181a';
+    if (slot === 'labelsText') return light ? '#12171a' : '#f1f4f3';
+  }
+  return rawSlotColor(slot);
+}
+
+/** Настоящие цвета палитры (для экрана палитры — свотчи и пикер). */
+export function paletteSlotColor(slot: SlotName): string {
+  return rawSlotColor(slot);
 }
 
 /** Градиент круга под иконкой: C → darken(C, 0.82), как applyGradient(). */

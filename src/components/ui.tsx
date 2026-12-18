@@ -125,7 +125,7 @@ export function PageHeader({ title, subtitle, right, onBack }: {
 }) {
   const navigate = useNavigate();
   return (
-    <div className="sticky top-0 z-30 flex items-center px-2 pb-1 w-full safe-top-1 bg-[var(--color-bg)]">
+    <div className="fg-pagehead sticky top-0 z-30 flex items-center px-2 pb-1 w-full safe-top-1 bg-[var(--color-bg)]">
       <button
         onClick={() => (onBack ? onBack() : navigate('/'))}
         className="w-12 h-12 flex items-center justify-center rounded-full active:bg-black/5 flex-shrink-0"
@@ -169,7 +169,7 @@ export function HubCard({ icon, title, subtitle, onClick }: {
   return (
     <button
       onClick={onClick}
-      className="w-full text-left flex items-center gap-3 p-3.5 mb-2.5 rounded-[18px] active:opacity-80"
+      className="fg-hubcard w-full text-left flex items-center gap-3 p-3.5 mb-2.5 rounded-[18px] active:opacity-80"
       style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)' }}
     >
       <span
@@ -193,7 +193,7 @@ export function HubCard({ icon, title, subtitle, onClick }: {
 /** Заголовок раздела внутри хаба (13sp bold, цвет надписей (D)). */
 export function HubSection({ children }: { children: ReactNode }) {
   return (
-    <div className="mt-4 mb-0.5 text-[13px] font-bold" style={{ color: 'var(--p-labels-text)' }}>
+    <div className="fg-hubsec mt-4 mb-0.5 text-[13px] font-bold" style={{ color: 'var(--p-labels-text)' }}>
       {children}
     </div>
   );

@@ -21,6 +21,7 @@ import { EMPHASIS_LABELS, STAGE_LABELS, cycleInfo, healthNotes, type Emphasis, t
 import { FOCUS_ALL, FOCUS_LABELS, focusKeys, type FocusKey } from '../core/focus';
 import type { UserProfile } from '../data/types';
 import { slotColor, contrastOn, withAlpha } from '../core/palette';
+import { isV2 } from '../core/visual2';
 
 const ACTIVITY_LEVELS = [
   { value: 'sedentary', label: 'Сидячий', factor: 1.2 },
@@ -98,6 +99,14 @@ function ChipFactoryStyle(checked: boolean) {
   const onCircle = contrastOn(circle);
   // Android ChipFactory: checked → bg=colorPrimary (C), text=white; unchecked → bg=surface, text=appTextHeader (D)
   // В вебе: checked → C + onCircle; unchecked → B (labelsButtons как surface в диалогах) + onLabels (D)
+  if (isV2()) {
+    // Вид 2.0: чипы как .v2-chip-lime / .v2-chip-ghost (без розовой обводки)
+    return {
+      background: checked ? circle : 'transparent',
+      color: checked ? onCircle : labelsText,
+      borderColor: checked ? 'transparent' : 'var(--v2-hair-strong)',
+    };
+  }
   return {
     background: checked ? circle : labels,
     color: checked ? onCircle : labelsText,
@@ -110,6 +119,13 @@ function ChipFactoryStyle(checked: boolean) {
 function InputFieldStyle(focused: boolean) {
   const outline = slotColor('outline');
   const labels = slotColor('labelsButtons');
+  if (isV2()) {
+    return {
+      background: 'var(--v2-field)',
+      borderColor: focused ? outline : 'var(--v2-hair-strong)',
+      borderWidth: 1.5,
+    };
+  }
   return {
     background: labels,
     borderColor: focused ? outline : withAlpha(outline, 0.8),
@@ -279,6 +295,7 @@ export function ProfilePage() {
   const labels = slotColor('labelsButtons');
   const circle = slotColor('circleIcons');
   const labelsText = slotColor('labelsText');
+  const v2 = isV2();
   // Тексты — как @color/textMain / @color/textSecondary (тема Android)
   const textMain = 'var(--color-text-main)';
   const textSecondary = 'var(--color-text-secondary)';
@@ -288,11 +305,18 @@ export function ProfilePage() {
   const cycle = cycleInfo(form.lastPeriodDate || 0, form.cycleLength || 28, Date.now());
   const health = healthNotes(form, Date.now());
 
-  const cardStyle = {
-    background: labels,
-    border: `1px solid ${outline}`,
-    borderRadius: '18px',
-  };
+  const cardStyle = v2
+    ? {
+      background: 'var(--v2-surface-grad)',
+      border: '1px solid var(--v2-hair)',
+      borderRadius: '22px',
+      boxShadow: 'var(--v2-shadow)',
+    }
+    : {
+      background: labels,
+      border: `1px solid ${outline}`,
+      borderRadius: '18px',
+    };
 
   const cardHeaderStyle = { color: textMain, fontWeight: 700, fontSize: '16px', fontFamily: 'Roboto, sans-serif' };
   const cardDescStyle = { color: textSecondary, fontSize: '13px', marginTop: '4px' };
@@ -771,7 +795,13 @@ export function ProfilePage() {
         {/* Кнопка "Сохранить" — B/A/D, 26dp radius, bold (btnSaveProfile) */}
         <button
           onClick={save}
-          style={{
+          style={v2 ? {
+            marginTop: '8px', width: '100%', height: '52px', borderRadius: '26px',
+            background: 'linear-gradient(180deg, color-mix(in srgb, var(--p-outline) 78%, #fff) 0%, var(--p-outline) 55%, color-mix(in srgb, var(--p-outline) 82%, #000) 100%)',
+            color: '#fff', fontSize: '16px', fontWeight: 700,
+            border: '1px solid transparent', cursor: 'pointer',
+            boxShadow: '0 10px 24px color-mix(in srgb, var(--p-outline) 30%, transparent), inset 0 1px 0 rgba(255,255,255,0.25)',
+          } : {
             marginTop: '8px', width: '100%', height: '52px', borderRadius: '26px',
             background: labels, color: labelsText, fontSize: '16px', fontWeight: 700,
             border: `1px solid ${outline}`, cursor: 'pointer',
