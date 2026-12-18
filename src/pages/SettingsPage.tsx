@@ -139,6 +139,7 @@ export function SettingsPage() {
   const [signalProfileKey, setSignalProfileKeyState] = useState(() => getSignalProfileKey());
   const [signalVolume, setSignalVolumeState] = useState(() => getSignalVolume());
   const [splashBg, setSplashBg] = useState(() => getString('splash_bg_fixed', ''));
+  const [splashBgEnabled, setSplashBgEnabled] = useState(() => getString('splash_bg_enabled', '1') !== '0');
   const [splashMode, setSplashMode] = useState(() => getString('splash_bg_mode', 'crop') || 'crop');
   const [mySplashBgs, setMySplashBgs] = useState<string[]>(() => {
     const raw = getJSON<string[]>('splash_my_bgs', []);
@@ -488,6 +489,21 @@ export function SettingsPage() {
       <SettingsCard>
         <div className="text-[16px] font-bold" style={sectionTitle}>Приветствие</div>
         <div className="mt-1 text-[13px]" style={secondary}>Экран приветствия: фон и часы.</div>
+
+        <div className="mt-3 flex items-center gap-2">
+          <div className="flex-1 text-[14px]" style={labelMain}>Картинка на заставке</div>
+          <Switch
+            checked={splashBgEnabled}
+            label="Картинка на заставке"
+            onChange={v => {
+              setSplashBgEnabled(v);
+              setString('splash_bg_enabled', v ? '1' : '0');
+            }}
+          />
+        </div>
+        <div className="mt-0.5 text-[12px] leading-snug" style={secondary}>
+          Вкл — свои картинки или встроенные (выбор ниже). Выкл — чистый фон без картинок.
+        </div>
 
         <div className="mt-3 text-[14px]" style={labelMain}>Фон заставки</div>
         <div className="mt-1.5 flex flex-wrap gap-1.5">

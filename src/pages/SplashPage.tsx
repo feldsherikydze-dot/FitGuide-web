@@ -48,6 +48,13 @@ type BgLuma = { topLight: boolean; bottomLight: boolean };
 
 const DARK_LUMA: BgLuma = { topLight: false, bottomLight: false };
 
+/** Светлая тема сейчас (явная или системная)? — для чистого фона без картинки. */
+function isLightThemeNow(): boolean {
+  const t = document.documentElement.getAttribute('data-theme');
+  if (t) return t === 'light';
+  return window.matchMedia ? !window.matchMedia('(prefers-color-scheme: dark)').matches : false;
+}
+
 /** sRGB → линейная яркость (WCAG): без неё тёмные тона завышаются. */
 function linearChannel(value: number): number {
   const v = value / 255;
@@ -277,11 +284,12 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
   const { profile } = useProfileStore();
   usePaletteVars();
   const v2 = useV2();
+  const bgEnabled = getString('splash_bg_enabled', '1') !== '0';
 
-  // Вид 2.0: фото-подложка из index.html не нужна — сразу чистый фон и часы.
+  // Вид 2.0 или выключенная «Картинка на заставке»: фото-подложка из index.html не нужна — сразу чистый фон.
   useEffect(() => {
-    if (v2) document.getElementById('bootSplash')?.remove();
-  }, [v2]);
+    if (v2 || !bgEnabled) document.getElementById('bootSplash')?.remove();
+  }, [v2, bgEnabled]);
 
   // Состояние
   const [loaded, setLoaded] = useState(false);
@@ -333,7 +341,7 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
   //     revealBackground: alpha 0→1 за 1600 мс), а не после полосы загрузки:
   //     раньше первые 900 мс экран был чёрным. ---
   useEffect(() => {
-    if (!bgSrc) return;
+    if (!bgEnabled || !bgSrc) return;
     let cancelled = false;
     const done = () => {
       if (cancelled) return;
@@ -408,7 +416,7 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
 
   // --- Яркость фона: надписи и часы должны читаться на любой картинке ---
   useEffect(() => {
-    if (!bgSrc) return;
+    if (!bgEnabled || !bgSrc) return;
     let cancelled = false;
     const run = () => {
       analyzeBackground(bgSrc, smearMode).then((luma) => {
@@ -550,12 +558,22 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
   const timeStr = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
   const dateStr = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
 
-  // Палитра надписей по яркости картинки — как в Android applyTextPalette
-  const topLight = bgLuma.topLight;
-  const bottomLight = bgLuma.bottomLight;
+  // Палитра надписей по яркости картинки — как в Android applyTextPalette.
+  // Без картинки (выключено «Картинка на заставке») — по теме: светлая тема → тёмные надписи.
+  const cleanLight = isLightThemeNow();
+  const topLight = bgEnabled ? bgLuma.topLight : cleanLight;
+  const bottomLight = bgEnabled ? bgLuma.bottomLight : cleanLight;
   const primaryText = topLight ? 'rgba(0,0,0,0.95)' : '#fff';
   const secondaryText = topLight ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)';
   const textShadow = topLight ? '0 1px 6px rgba(255,255,255,0.8)' : '0 1px 6px rgba(0,0,0,0.6)';
+  // Чистый фон без картинки: тот же градиент, что у заставки вида 2.0 (по теме и палитре).
+  const cleanBgStyle: React.CSSProperties = cleanLight
+    ? {
+        background: `radial-gradient(95% 62% at 100% 0%, color-mix(in srgb, var(--p-outline) 36%, transparent) 0%, transparent 66%), radial-gradient(95% 62% at 0% 100%, color-mix(in srgb, var(--p-circle) 34%, transparent) 0%, transparent 66%), linear-gradient(180deg, #ffffff 0%, #eff8f5 45%, #d9efe6 100%)`,
+      }
+    : {
+        background: `radial-gradient(120% 130% at 100% 0%, color-mix(in srgb, var(--p-outline) 22%, transparent) 0%, transparent 48%), linear-gradient(180deg, #141718 0%, #000 62%)`,
+      };
 
   // ---------- Вид 2.0 (превью): кольцевые часы, полоса с бегуном ----------
   // Фон заставки — как в Лаунчере 1: свои картинки > выбранная > картинка дня.
@@ -564,7 +582,7 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
     const hourAngle = (now.getHours() % 12) * 30 + now.getMinutes() * 0.5;
     const minAngle = now.getMinutes() * 6 + now.getSeconds() * 0.1;
     const show = loaded && startButtonVisible;
-    const onPhoto = !!bgSrc && (bgReady || bgIndex < 0);
+    const onPhoto = bgEnabled && !!bgSrc && (bgReady || bgIndex < 0);
     const v2Text = onPhoto ? primaryText : undefined;
     const v2Text2 = onPhoto ? secondaryText : undefined;
     const v2Shadow = onPhoto ? textShadow : undefined;
@@ -574,7 +592,7 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
     const hourColor = onPhoto ? (topLight ? '#0a0c0d' : '#ffffff') : 'var(--color-text-main)';
     return (
       <div id="rootSplash" className="fixed inset-0 z-50 v2-splash" onContextMenu={e => e.preventDefault()}>
-        {renderBg(true)}
+        {bgEnabled && renderBg(true)}
         <div className="v2-splash-glow" />
         {/* Подложки под текстом на картинке — как в Лаунчере 1 */}
         {onPhoto && (
@@ -663,7 +681,7 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
   }
 
   return (
-    <div id="rootSplash" className="fixed inset-0 z-50 bg-black" onContextMenu={e => e.preventDefault()} onMouseDown={e => { if (e.button === 2) toggleBgMode(); }}>
+    <div id="rootSplash" className="fixed inset-0 z-50 bg-black" style={!bgEnabled ? cleanBgStyle : undefined} onContextMenu={e => e.preventDefault()} onMouseDown={e => { if (e.button === 2) toggleBgMode(); }}>
       {/* Долгий тап / правый клик — переключение режима фона */}
       <div
         className="absolute inset-0"
@@ -681,7 +699,7 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
       />
 
       {/* Фон */}
-      {renderBg()}
+      {bgEnabled && renderBg()}
 
       {/* Подложки под текстом: от плотного края к прозрачной середине.
           На светлой картинке — белая дымка, на тёмной — чёрная. */}
