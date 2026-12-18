@@ -1293,3 +1293,40 @@ html:root[data-visual="v2"][data-theme="light"] .v2-bar-pink > i {
     box-shadow: 0 0 10px color-mix(in srgb, var(--p-outline) 40%, transparent);
   }
 }
+
+/* ---------- 11. Чекбоксы: единый вид в v2 (были нативные серые квадраты) ---------- */
+html:root[data-visual="v2"] input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-content: center;
+  border-radius: 6px;
+  border: 1.5px solid var(--v2-hair-strong);
+  background: var(--v2-field);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+html:root[data-visual="v2"] input[type="checkbox"]::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  transform: scale(0);
+  transition: transform 0.12s ease;
+  background: var(--v2-c-ink);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+}
+html:root[data-visual="v2"] input[type="checkbox"]:checked {
+  background: var(--p-circle);
+  border-color: transparent;
+}
+html:root[data-visual="v2"] input[type="checkbox"]:checked::before {
+  transform: scale(1);
+}
+html:root[data-visual="v2"] input[type="checkbox"]:focus-visible {
+  outline: none;
+  box-shadow: var(--v2-field-ring);
+}

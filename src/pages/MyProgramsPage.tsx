@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { PageHeader, asset, MaskIcon } from '../components/ui';
 import { useProgramsStore } from '../core/store';
 import { useExercises } from '../hooks/useExercises';
-import { GOAL_LABELS, normalizeGoal } from '../core/goals';
+import { goalLabel } from '../core/goals';
 import { plural } from '../core/coach';
 import { parseProgramFile } from '../core/programFile';
 import { Toast } from './progress/common';
@@ -94,7 +94,7 @@ export function MyProgramsPage() {
                   {p.name}
                 </div>
                 <div className="mt-1 text-[13px] leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
-                  {GOAL_LABELS[normalizeGoal(p.goal)] || p.goal} · {LEVEL_LABELS[p.level] || LEVEL_LABELS.intermediate}
+                  {goalLabel(p.goal)} · {LEVEL_LABELS[p.level] || LEVEL_LABELS.intermediate}
                   <br />
                   {p.daysPerWeek} {plural(p.daysPerWeek, 'тренировка', 'тренировки', 'тренировок')} в неделю · {p.weeks} нед.
                 </div>

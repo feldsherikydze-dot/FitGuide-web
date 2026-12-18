@@ -134,7 +134,11 @@ export function analyzePhase(phase: Phase | null, ctx: PlanAdvisorContext): Plan
       if (sets <= 0) sets = 3;
 
       const ex = ctx.byName.get(s.exercise);
-      const label = (s.group && s.group.length) ? s.group : 'Прочее';
+      // В старых/импортированных программах в group бывает id группы (g16):
+      // показываем человеческое имя, а незнакомый id — как «Прочее».
+      const rawLabel = (s.group && s.group.length) ? s.group : 'Прочее';
+      const label = ctx.groupNameById[rawLabel]
+        || (/^g\d+$/i.test(rawLabel) ? 'Прочее' : rawLabel);
       let muscleId: string | null = null;
       let groupName = '';
 

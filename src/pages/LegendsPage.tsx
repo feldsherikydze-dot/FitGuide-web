@@ -11,7 +11,7 @@ import { buildLegendProgram, hasLegendPlan } from '../core/legendPlans';
 import { useProgramsStore, useProfileStore } from '../core/store';
 import { useExercises } from '../hooks/useExercises';
 import { generateProgram, PERIOD_LINEAR, TYPE_AUTO } from '../core/generator';
-import { GOAL_LABELS, normalizeGoal } from '../core/goals';
+import { goalLabel } from '../core/goals';
 import { plural } from '../core/coach';
 
 const LEVEL_LABELS: Record<string, string> = {
@@ -116,7 +116,7 @@ export function LegendsPage() {
               </div>
             )}
             <div className="mt-1.5 text-[13px] leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
-              {AUDIENCE_LABELS[p.audience]} · {GOAL_LABELS[normalizeGoal(p.goal)]} · {LEVEL_LABELS[p.level]}
+              {AUDIENCE_LABELS[p.audience]} · {goalLabel(p.goal)} · {LEVEL_LABELS[p.level]}
               <br />
               {p.days} {plural(p.days, 'тренировка', 'тренировки', 'тренировок')} в неделю · {p.weeks} нед.
             </div>

@@ -21,7 +21,7 @@ import { cardioDefaults, isCardioExercise, repsHasTime, strengthDefaults, workLa
 import { generateProgram, buildProgramName, PERIOD_LINEAR, PERIOD_NONE, PERIOD_WAVE, TYPE_AUTO, TYPE_CIRCUIT, TYPE_FULLBODY, TYPE_SPLIT } from '../core/generator';
 import { analyzePhase } from '../core/planAdvisor';
 import { shortExerciseName } from '../core/exercises';
-import { GOALS, GOALS_ALL, GOAL_LABELS, GOAL_DESCRIPTIONS, normalizeGoal, recommendDays } from '../core/goals';
+import { GOALS, GOALS_ALL, GOAL_LABELS, GOAL_DESCRIPTIONS, goalLabel, normalizeGoal, recommendDays } from '../core/goals';
 import { currentWeek, phaseForWeek, plural, removeDayCycle, renameDayCycle, swapDayCycle } from '../core/coach';
 import { focusLabel } from '../core/focus';
 import { downloadProgramFile } from '../core/programFile';
@@ -324,7 +324,7 @@ export function ProgramsPage() {
                 </div>
                 <div className="flex flex-wrap gap-1 mt-3">
                   <span className="px-2 py-0.5 bg-[var(--p-circle)]/20 text-[var(--p-outline)] rounded text-xs">
-                    {GOAL_LABELS[normalizeGoal(p.goal)] || p.goal}
+                    {goalLabel(p.goal)}
                   </span>
                   {p.template && (
                     <span className="px-2 py-0.5 bg-[var(--p-outline)]/20 text-[var(--p-outline)] rounded text-xs">
@@ -846,7 +846,7 @@ export function ProgramDetailPage() {
           {program.name}
         </div>
         <div className="text-[13px] leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
-          {GOAL_LABELS[normalizeGoal(program.goal)] || program.goal} · {levelLabel(program.level)}
+          {goalLabel(program.goal)} · {levelLabel(program.level)}
           <br />
           {program.daysPerWeek} {plural(program.daysPerWeek, 'тренировка', 'тренировки', 'тренировок')} в неделю · {program.weeks} нед.
           {program.focus ? (
