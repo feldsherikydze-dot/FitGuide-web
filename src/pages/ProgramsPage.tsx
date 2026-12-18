@@ -25,6 +25,7 @@ import { GOALS, GOALS_ALL, GOAL_LABELS, GOAL_DESCRIPTIONS, goalLabel, normalizeG
 import { currentWeek, phaseForWeek, plural, removeDayCycle, renameDayCycle, swapDayCycle } from '../core/coach';
 import { focusLabel } from '../core/focus';
 import { downloadProgramFile } from '../core/programFile';
+import { useV2 } from '../core/visual2';
 import type { Program, Phase, Day, Slot } from '../data/types';
 import {
   Card, Dialog, DialogAction, Hint, PrimaryButton,
@@ -381,6 +382,7 @@ function slotExtra(slot: Slot): string {
 export function ProgramDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const v2 = useV2();
   const { getById, update } = useProgramsStore();
   const coach = useCoachStore();
   const picker = usePicker();
@@ -860,26 +862,36 @@ export function ProgramDetailPage() {
           Дата создания: {formatDate(program.createdAt)}
         </div>
 
-        {/* Две кнопки на всю ширину — как btnCoach и btnEdit в APK */}
+        {/* Три кнопки на всю ширину: в v2 — как кнопки v2 (розовая primary + ghost с 3D-подъёмом),
+            в классике — как btnCoach/btnEdit в APK; «Поделиться программой» тоже с обводкой */}
         <div className="flex flex-col gap-2 pt-1">
           <button
             onClick={setActive}
-            className="w-full min-h-[48px] rounded-[22px] px-4 text-[14px] font-medium active:opacity-80"
-            style={{ border: `1px solid ${outline}`, color: labelsText }}
+            className={clsx(
+              'w-full px-4',
+              v2 ? 'v2-btn-primary' : 'min-h-[48px] rounded-[22px] text-[14px] font-medium active:opacity-80'
+            )}
+            style={v2 ? undefined : { border: `1px solid ${outline}`, color: labelsText }}
           >
             Карманный тренер
           </button>
           <button
             onClick={toggleEdit}
-            className="w-full min-h-[48px] rounded-[22px] px-4 text-[14px] font-medium active:opacity-80"
-            style={{ border: `1px solid ${outline}`, color: labelsText }}
+            className={clsx(
+              'w-full px-4',
+              v2 ? 'v2-btn-ghost' : 'min-h-[48px] rounded-[22px] text-[14px] font-medium active:opacity-80'
+            )}
+            style={v2 ? undefined : { border: `1px solid ${outline}`, color: labelsText }}
           >
             {editMode ? 'Готово' : 'Редактировать'}
           </button>
           <button
             onClick={() => downloadProgramFile(program)}
-            className="w-full min-h-[44px] rounded-[22px] px-4 text-[13px] font-medium active:opacity-80"
-            style={{ color: labelsText }}
+            className={clsx(
+              'w-full px-4',
+              v2 ? 'v2-btn-ghost' : 'min-h-[44px] rounded-[22px] text-[13px] font-medium active:opacity-80'
+            )}
+            style={v2 ? undefined : { border: `1px solid ${outline}`, color: labelsText }}
           >
             Поделиться программой
           </button>

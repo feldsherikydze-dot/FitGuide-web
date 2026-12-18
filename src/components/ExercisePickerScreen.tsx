@@ -20,6 +20,7 @@ import {
 } from '../core/picker';
 import { contrastOn, slotColor, withAlpha, blend } from '../core/palette';
 import { PageHeader } from './ui';
+import { useV2 } from '../core/visual2';
 import type { Exercise } from '../data/types';
 
 export interface ExercisePickerScreenProps {
@@ -42,6 +43,7 @@ export function ExercisePickerScreen({
   title, subtitle, multiple = true, currentName, groupId,
   onPick, onClose, banName, onBan,
 }: ExercisePickerScreenProps) {
+  const v2 = useV2();
   const { exercises, muscleGroups } = useExercises();
   const picker = usePicker();
   const { profile } = useProfileStore();
@@ -395,8 +397,12 @@ export function ExercisePickerScreen({
           type="button"
           onClick={confirm}
           disabled={selected.size === 0}
-          className="w-full h-[52px] rounded-[26px] text-[16px] font-bold uppercase tracking-[0.089em] active:opacity-80 disabled:opacity-50"
-          style={{
+          className={
+            v2
+              ? 'v2-btn-primary disabled:opacity-50'
+              : 'w-full h-[52px] rounded-[26px] text-[16px] font-bold uppercase tracking-[0.089em] active:opacity-80 disabled:opacity-50'
+          }
+          style={v2 ? undefined : {
             background: 'var(--p-labels)',
             border: '1px solid var(--p-outline)',
             color: 'var(--p-labels-text)',

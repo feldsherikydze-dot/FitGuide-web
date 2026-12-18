@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { useExercises } from '../../hooks/useExercises';
 import { isBasicExercise } from '../../core/exercises';
+import { useV2 } from '../../core/visual2';
 import { ExercisePickerScreen } from '../../components/ExercisePickerScreen';
 import type { Exercise } from '../../data/types';
 
@@ -38,13 +39,19 @@ export function Hint({ children, className, style }: { children: ReactNode; clas
 export function PrimaryButton({ children, onClick, disabled, className }: {
   children: ReactNode; onClick?: () => void; disabled?: boolean; className?: string;
 }) {
+  const v2 = useV2();
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={clsx('w-full h-12 rounded-[22px] text-[14px] font-bold uppercase disabled:opacity-50 active:opacity-90', className)}
-      style={{
+      className={clsx(
+        v2
+          ? 'v2-btn-primary disabled:opacity-50'
+          : 'w-full h-12 rounded-[22px] text-[14px] font-bold uppercase disabled:opacity-50 active:opacity-90',
+        className
+      )}
+      style={v2 ? undefined : {
         background: 'var(--p-labels)',
         border: '1px solid var(--p-outline)',
         color: 'var(--p-labels-text)',
@@ -58,12 +65,16 @@ export function PrimaryButton({ children, onClick, disabled, className }: {
 export function OutlineButton({ children, onClick, className }: {
   children: ReactNode; onClick?: () => void; className?: string;
 }) {
+  const v2 = useV2();
   return (
     <button
       type="button"
       onClick={onClick}
-      className={clsx('w-full h-11 rounded-[22px] text-[14px] font-semibold active:opacity-80', className)}
-      style={{ border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)', background: 'transparent' }}
+      className={clsx(
+        v2 ? 'v2-btn-ghost' : 'w-full h-11 rounded-[22px] text-[14px] font-semibold active:opacity-80',
+        className
+      )}
+      style={v2 ? undefined : { border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)', background: 'transparent' }}
     >
       {children}
     </button>

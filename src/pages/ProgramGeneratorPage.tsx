@@ -16,6 +16,7 @@ import {
 import { GOALS_ALL, GOAL_LABELS, normalizeGoal } from '../core/goals';
 import { FOCUS_ALL, FOCUS_LABELS, focusKeys, type FocusKey } from '../core/focus';
 import { plural } from '../core/coach';
+import { useV2 } from '../core/visual2';
 
 const LEVELS = [
   { value: 'beginner', label: 'Новичок' },
@@ -80,6 +81,7 @@ function Label({ children }: { children: React.ReactNode }) {
 
 export function ProgramGeneratorPage() {
   const navigate = useNavigate();
+  const v2 = useV2();
   const { add } = useProgramsStore();
   const { profile } = useProfileStore();
   const { db } = useExercises();
@@ -278,8 +280,11 @@ export function ProgramGeneratorPage() {
           <button
             onClick={generate}
             disabled={!db || goals.length === 0}
-            className="mt-4 w-full h-[50px] rounded-[25px] text-[16px] font-bold uppercase tracking-[0.089em] disabled:opacity-50"
-            style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}
+            className={clsx(
+              'mt-4 w-full disabled:opacity-50',
+              v2 ? 'v2-btn-primary' : 'h-[50px] rounded-[25px] text-[16px] font-bold uppercase tracking-[0.089em]'
+            )}
+            style={v2 ? undefined : { background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}
           >
             Сгенерировать программу
           </button>

@@ -1204,6 +1204,7 @@ html:root[data-visual="v2"][data-theme="light"] .v2-playbtn {
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 html:root[data-visual="v2"][data-theme="light"] .v2-btn-ghost,
+html:root[data-visual="v2"][data-theme="light"] .fg-btn-ghost,
 html:root[data-visual="v2"][data-theme="light"] .v2-coach-btn,
 html:root[data-visual="v2"][data-theme="light"] .fg-coach-btn {
   background: linear-gradient(180deg, #ffffff 0%, #eef5f1 100%) !important;
@@ -1278,6 +1279,7 @@ html:root[data-visual="v2"][data-theme="light"] .v2-bar-pink > i {
       inset 0 1px 0 rgba(255, 255, 255, 0.35);
   }
   html:root[data-visual="v2"]:not([data-theme]) .v2-btn-ghost,
+  html:root[data-visual="v2"]:not([data-theme]) .fg-btn-ghost,
   html:root[data-visual="v2"]:not([data-theme]) .v2-coach-btn,
   html:root[data-visual="v2"]:not([data-theme]) .fg-coach-btn {
     background: linear-gradient(180deg, #ffffff 0%, #eef5f1 100%) !important;

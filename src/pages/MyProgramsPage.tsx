@@ -12,6 +12,7 @@ import { goalLabel } from '../core/goals';
 import { plural } from '../core/coach';
 import { parseProgramFile } from '../core/programFile';
 import { Toast } from './progress/common';
+import { useV2 } from '../core/visual2';
 
 const LEVEL_LABELS: Record<string, string> = {
   beginner: 'Новичок',
@@ -21,6 +22,7 @@ const LEVEL_LABELS: Record<string, string> = {
 
 export function MyProgramsPage() {
   const navigate = useNavigate();
+  const v2 = useV2();
   const { programs, remove, add } = useProgramsStore();
   const { exercises } = useExercises();
   const [chooser, setChooser] = useState(false);
@@ -79,8 +81,12 @@ export function MyProgramsPage() {
             {'У вас пока нет программ.\nНажмите «Добавить тренировку» и выберите, что добавить: свою сборку, программу чемпионов или сгенерированную.'}
           </p>
           <button onClick={() => setChooser(true)}
-            className="mt-4 h-[50px] px-6 rounded-[25px] text-[16px] font-bold uppercase tracking-[0.089em]"
-            style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
+            className={v2
+              ? 'v2-btn-primary mt-4'
+              : 'mt-4 h-[50px] px-6 rounded-[25px] text-[16px] font-bold uppercase tracking-[0.089em]'}
+            style={v2
+              ? { width: 'auto', padding: '0 22px' }
+              : { background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
             Добавить тренировку
           </button>
         </div>

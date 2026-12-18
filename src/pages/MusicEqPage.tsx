@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader, usePaletteVars } from '../components/ui';
 import { getEq, setEq, type EqState } from '../core/player';
+import { useV2 } from '../core/visual2';
 
 const BANDS = ['60 Гц', '230 Гц', '910 Гц', '3.6 кГц', '14 кГц'];
 
@@ -63,6 +64,7 @@ function CheckRow({ checked, label, onChange, className }: {
 
 export function MusicEqPage() {
   usePaletteVars();
+  const v2 = useV2();
   const navigate = useNavigate();
   const [eq, setEqLocal] = useState<EqState>(getEq);
 
@@ -131,8 +133,12 @@ export function MusicEqPage() {
               key={p.name}
               type="button"
               onClick={() => update({ bands: p.bands.slice() })}
-              className="w-full h-11 rounded-[22px] text-[14px] font-medium active:opacity-80"
-              style={{
+              className={
+                v2
+                  ? 'v2-btn-ghost v2-btn-sm'
+                  : 'w-full h-11 rounded-[22px] text-[14px] font-medium active:opacity-80'
+              }
+              style={v2 ? undefined : {
                 background: 'var(--p-labels)',
                 border: '1px solid var(--p-outline)',
                 color: 'var(--p-labels-text)',

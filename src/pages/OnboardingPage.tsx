@@ -10,6 +10,7 @@ import { usePaletteVars } from '../components/ui';
 import { GOALS, GOALS_ALL, GOAL_LABELS } from '../core/goals';
 import type { UserProfile } from '../data/types';
 import { Field, Toast } from './progress/common';
+import { useV2 } from '../core/visual2';
 
 const ACTIVITY_LEVELS = [
   { value: 'sedentary', label: 'Сидячий' },
@@ -96,6 +97,7 @@ function ChipGroup({ options, value, onChange }: {
 
 export function OnboardingPage() {
   const navigate = useNavigate();
+  const v2 = useV2();
   const { profile, setProfile } = useProfileStore();
   usePaletteVars();
 
@@ -285,12 +287,16 @@ export function OnboardingPage() {
           <button
             type="button"
             onClick={skip}
-            className="h-11 px-5 rounded-[8px] text-[14px] font-bold uppercase active:opacity-90"
-            style={{
-              background: 'var(--p-labels)',
-              border: '1px solid var(--p-outline)',
-              color: 'var(--p-labels-text)',
-            }}
+            className={v2
+              ? 'v2-btn-ghost active:opacity-90'
+              : 'h-11 px-5 rounded-[8px] text-[14px] font-bold uppercase active:opacity-90'}
+            style={v2
+              ? { width: 'auto' }
+              : {
+                background: 'var(--p-labels)',
+                border: '1px solid var(--p-outline)',
+                color: 'var(--p-labels-text)',
+              }}
           >
             Пропустить
           </button>
@@ -298,12 +304,16 @@ export function OnboardingPage() {
             type="button"
             onClick={finish}
             disabled={saving}
-            className="h-11 px-5 rounded-[8px] text-[14px] font-bold uppercase active:opacity-90 disabled:opacity-50"
-            style={{
-              background: 'var(--p-labels)',
-              border: '1px solid var(--p-outline)',
-              color: 'var(--p-labels-text)',
-            }}
+            className={v2
+              ? 'v2-btn-primary active:opacity-90 disabled:opacity-50'
+              : 'h-11 px-5 rounded-[8px] text-[14px] font-bold uppercase active:opacity-90 disabled:opacity-50'}
+            style={v2
+              ? { width: 'auto' }
+              : {
+                background: 'var(--p-labels)',
+                border: '1px solid var(--p-outline)',
+                color: 'var(--p-labels-text)',
+              }}
           >
             {saving ? 'Сохранение…' : 'Готово'}
           </button>

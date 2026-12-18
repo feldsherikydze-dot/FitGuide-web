@@ -11,6 +11,7 @@ import { clsx } from 'clsx';
 import { PageHeader, MaskIcon, asset, usePaletteVars } from '../components/ui';
 import { Dialog } from './progress/common';
 import { getString, setString } from '../core/storage';
+import { useV2 } from '../core/visual2';
 import {
   addLocalFiles, deleteLocalRecord, formatDuration, listLocalRecords, pickAudioFiles,
   pickFolderAudioFiles, type LocalRecord,
@@ -73,16 +74,26 @@ function Chip({ on, children, onClick }: { on: boolean; children: React.ReactNod
 function PlayerButton({ children, onClick, className }: {
   children: React.ReactNode; onClick: () => void; className?: string;
 }) {
+  const v2 = useV2();
+  // «Авто» рядом с полем города — по ширине текста; flex-1 и w-full сами растягивают.
+  const autoWidth = /flex-shrink-0/.test(className || '');
   return (
     <button
       type="button"
       onClick={onClick}
-      className={clsx('h-10 px-4 rounded-[22px] text-[14px] font-medium active:opacity-80', className)}
-      style={{
-        background: 'var(--p-labels)',
-        border: '1px solid var(--p-outline)',
-        color: 'var(--p-labels-text)',
-      }}
+      className={clsx(
+        v2
+          ? 'v2-btn-ghost v2-btn-sm'
+          : 'h-10 px-4 rounded-[22px] text-[14px] font-medium active:opacity-80',
+        className
+      )}
+      style={v2
+        ? (autoWidth ? { width: 'auto' } : undefined)
+        : {
+          background: 'var(--p-labels)',
+          border: '1px solid var(--p-outline)',
+          color: 'var(--p-labels-text)',
+        }}
     >
       {children}
     </button>

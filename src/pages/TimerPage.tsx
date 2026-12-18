@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { PageHeader } from '../components/ui';
 import { playTimerBeep } from '../core/signal';
+import { useV2 } from '../core/visual2';
 
 type Mode = 'clock' | 'stopwatch' | 'timer';
 
@@ -81,6 +82,7 @@ function TimeField({
 
 export function TimerPage() {
   const navigate = useNavigate();
+  const v2 = useV2();
   const [mode, setMode] = useState<Mode>('clock');
   const [now, setNow] = useState(() => new Date());
 
@@ -255,18 +257,18 @@ export function TimerPage() {
 
           <div className="flex gap-2 mt-5">
             <button onClick={swReset}
-              className="flex-1 h-12 rounded-[24px] text-[14px] font-bold uppercase tracking-[0.089em]"
-              style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
+              className={clsx('flex-1', v2 ? 'v2-btn-ghost' : 'h-12 rounded-[24px] text-[14px] font-bold uppercase tracking-[0.089em]')}
+              style={v2 ? undefined : { background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
               Сброс
             </button>
             <button onClick={swToggle}
-              className="flex-[2] h-12 rounded-[24px] text-[14px] font-bold uppercase tracking-[0.089em]"
-              style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
+              className={clsx('flex-[2]', v2 ? 'v2-btn-primary' : 'h-12 rounded-[24px] text-[14px] font-bold uppercase tracking-[0.089em]')}
+              style={v2 ? undefined : { background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
               {swRunning ? 'Стоп' : 'Старт'}
             </button>
             <button onClick={swLap}
-              className="flex-1 h-12 rounded-[24px] text-[14px] font-bold uppercase tracking-[0.089em]"
-              style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
+              className={clsx('flex-1', v2 ? 'v2-btn-ghost' : 'h-12 rounded-[24px] text-[14px] font-bold uppercase tracking-[0.089em]')}
+              style={v2 ? undefined : { background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
               Круг
             </button>
           </div>
@@ -314,13 +316,13 @@ export function TimerPage() {
 
           <div className="mt-5 flex gap-2">
             <button onClick={timerReset}
-              className="flex-1 h-12 rounded-[24px] text-[14px] font-bold uppercase tracking-[0.089em]"
-              style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
+              className={clsx('flex-1', v2 ? 'v2-btn-ghost' : 'h-12 rounded-[24px] text-[14px] font-bold uppercase tracking-[0.089em]')}
+              style={v2 ? undefined : { background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
               Сброс
             </button>
             <button onClick={timerToggle}
-              className="flex-1 h-12 rounded-[24px] text-[14px] font-bold uppercase tracking-[0.089em]"
-              style={{ background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
+              className={clsx('flex-1', v2 ? 'v2-btn-primary' : 'h-12 rounded-[24px] text-[14px] font-bold uppercase tracking-[0.089em]')}
+              style={v2 ? undefined : { background: 'var(--p-labels)', border: '1px solid var(--p-outline)', color: 'var(--p-labels-text)' }}>
               {timerRunning ? 'Пауза' : 'Старт'}
             </button>
           </div>
