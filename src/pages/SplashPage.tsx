@@ -496,7 +496,9 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
   };
 
   // --- Рендер фона ---
-  const renderBg = () => {
+  // forceFade: подложки #bootSplash уже нет (вид 2.0 её сразу убирает) —
+  // картинка должна проявляться плавно, а не вставать рывком.
+  const renderBg = (forceFade = false) => {
     const isOwn = bgIndex < 0;
     const src = bgSrc;
     if (!src) return null;
@@ -510,7 +512,7 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
       backgroundRepeat: 'no-repeat',
       opacity: bgReady || isOwn ? 1 : 0,
       // Подложка #bootSplash уже показала эту же картинку — слой встаёт сразу.
-      transition: hadBootSplashRef.current && sameAsBoot
+      transition: !forceFade && hadBootSplashRef.current && sameAsBoot
         ? 'none'
         : 'opacity 1600ms ease-out',
     };
@@ -555,37 +557,67 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
   const secondaryText = topLight ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)';
   const textShadow = topLight ? '0 1px 6px rgba(255,255,255,0.8)' : '0 1px 6px rgba(0,0,0,0.6)';
 
-  // ---------- Вид 2.0 (превью): чистый фон, кольцевые часы, полоса с бегуном ----------
+  // ---------- Вид 2.0 (превью): кольцевые часы, полоса с бегуном ----------
+  // Фон заставки — как в Лаунчере 1: свои картинки > выбранная > картинка дня.
+  // На картинке надписи/часы/полоса перекрашиваются по её яркости (primaryText…).
   if (v2) {
     const hourAngle = (now.getHours() % 12) * 30 + now.getMinutes() * 0.5;
     const minAngle = now.getMinutes() * 6 + now.getSeconds() * 0.1;
     const show = loaded && startButtonVisible;
+    const onPhoto = !!bgSrc && (bgReady || bgIndex < 0);
+    const v2Text = onPhoto ? primaryText : undefined;
+    const v2Text2 = onPhoto ? secondaryText : undefined;
+    const v2Shadow = onPhoto ? textShadow : undefined;
+    const ringOuter = onPhoto ? (topLight ? 'rgba(0,0,0,0.38)' : 'rgba(255,255,255,0.38)') : 'var(--v2-hair-strong)';
+    const ringInner = onPhoto ? (topLight ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.22)') : 'var(--v2-hair)';
+    const tickColor = onPhoto ? (topLight ? 'rgba(0,0,0,0.75)' : 'rgba(255,255,255,0.8)') : 'var(--color-text-secondary)';
+    const hourColor = onPhoto ? (topLight ? '#0a0c0d' : '#ffffff') : 'var(--color-text-main)';
     return (
       <div id="rootSplash" className="fixed inset-0 z-50 v2-splash" onContextMenu={e => e.preventDefault()}>
+        {renderBg(true)}
         <div className="v2-splash-glow" />
+        {/* Подложки под текстом на картинке — как в Лаунчере 1 */}
+        {onPhoto && (
+          <>
+            <div
+              style={{
+                position: 'absolute', top: 0, left: 0, right: 0, height: '55%',
+                background: `linear-gradient(to bottom, ${topLight ? 'rgba(255,255,255,0.70)' : 'rgba(0,0,0,0.45)'}, transparent)`,
+                pointerEvents: 'none', transition: 'background 400ms ease',
+              }}
+            />
+            <div
+              style={{
+                position: 'absolute', bottom: 0, left: 0, right: 0, height: '28%',
+                background: `linear-gradient(to bottom, transparent, ${bottomLight ? 'rgba(255,255,255,0.70)' : 'rgba(0,0,0,0.55)'})`,
+                pointerEvents: 'none', transition: 'background 400ms ease',
+              }}
+            />
+          </>
+        )}
         <div className="v2-splash-head" style={{ opacity: showGreeting ? 1 : 0, transition: 'opacity 400ms ease-out' }}>
-          <div className="v2-splash-greet">{greetingFor(now.getHours())}</div>
-          {userName && <div className="v2-splash-name">{userName}</div>}
-          <p className="v2-splash-quote">{quote}</p>
+          <div className="v2-splash-greet" style={{ color: v2Text, textShadow: v2Shadow, transition: 'color 400ms ease' }}>{greetingFor(now.getHours())}</div>
+          {userName && <div className="v2-splash-name" style={{ color: v2Text2, textShadow: v2Shadow, transition: 'color 400ms ease' }}>{userName}</div>}
+          <p className="v2-splash-quote" style={{ color: v2Text2, textShadow: v2Shadow, transition: 'color 400ms ease' }}>{quote}</p>
         </div>
         {clockEnabled && (
           clockMode === 'digital' ? (
-            <div className="v2-splash-clock" style={{ display: 'grid', placeItems: 'center' }}>
-              <div className="v2-clock" style={{ fontSize: 44 }}>
+            <div className="v2-splash-clock" style={{ display: 'grid', placeItems: 'center', position: 'relative' }}>
+              <div className="v2-clock" style={{ fontSize: 44, color: v2Text, textShadow: v2Shadow, transition: 'color 400ms ease' }}>
                 {now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
               </div>
             </div>
           ) : (
-            <div className="v2-splash-clock">
+            <div className="v2-splash-clock" style={{ position: 'relative' }}>
               <svg viewBox="0 0 164 164" fill="none" aria-hidden="true">
-                <circle cx="82" cy="82" r="78" stroke="var(--v2-hair-strong)" strokeWidth="1.5" />
-                <circle cx="82" cy="82" r="70" stroke="var(--v2-hair)" strokeWidth="1" />
-                <g stroke="var(--color-text-secondary)" strokeWidth="2.4" strokeLinecap="round">
+                <circle cx="82" cy="82" r="78" stroke={ringOuter} strokeWidth="1.5" />
+                <circle cx="82" cy="82" r="70" stroke={ringInner} strokeWidth="1" />
+                <g stroke={tickColor} strokeWidth="2.4" strokeLinecap="round">
                   {Array.from({ length: 12 }, (_, i) => (
                     <path key={i} d="M82 10v7" transform={`rotate(${i * 30} 82 82)`} />
                   ))}
                 </g>
-                <path d="M82 82V50" stroke="var(--color-text-main)" strokeWidth="4.5" strokeLinecap="round" transform={`rotate(${hourAngle} 82 82)`} />
+                <path d="M82 82V50" stroke={hourColor} strokeWidth="4.5" strokeLinecap="round" transform={`rotate(${hourAngle} 82 82)`} />
                 <path d="M82 82V34" stroke="var(--p-circle)" strokeWidth="2.6" strokeLinecap="round" transform={`rotate(${minAngle} 82 82)`} />
                 <circle cx="82" cy="82" r="5" fill="var(--p-circle)" />
               </svg>
@@ -594,8 +626,16 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
         )}
         {barVisible && (
           <div className="v2-splash-bar-wrap">
-            <div className="v2-splash-bar">
-              <i style={{ width: `${progress}%` }} />
+            <div
+              className="v2-splash-bar"
+              style={onPhoto ? { background: bottomLight ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.2)' } : undefined}
+            >
+              <i
+                style={{
+                  width: `${progress}%`,
+                  ...(onPhoto ? { background: bottomLight ? 'rgba(0,0,0,0.8)' : '#fff' } : {}),
+                }}
+              />
               <b className="v2-splash-runner" style={{ left: `${progress}%` }} />
             </div>
           </div>
@@ -612,7 +652,12 @@ export function SplashPage({ onDone, initialRoute }: { onDone?: () => void; init
         >
           Старт
         </button>
-        <div className="v2-splash-ver">v{__APP_VERSION__} · {__BUILD_STAMP__}</div>
+        <div
+          className="v2-splash-ver"
+          style={onPhoto ? { color: bottomLight ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.55)' } : undefined}
+        >
+          v{__APP_VERSION__} · {__BUILD_STAMP__}
+        </div>
       </div>
     );
   }
