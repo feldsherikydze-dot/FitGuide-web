@@ -128,9 +128,9 @@ export function ProgramGeneratorPage() {
     }
   };
 
-  /** Дома пусто = ничего нет; в зале пусто = всё доступно. */
+  /** Дома пусто = ничего нет; в зале пусто = всё доступно; «Нет» в зале = только свой вес. */
   const equipmentForGenerate = (): string[] => {
-    if (place === 'gym') return equipment.filter(x => x !== 'none');
+    if (place === 'gym') return equipment;
     const picked = equipment.filter(x => x === 'none' || x === 'dumbbell' || x === 'band');
     return picked.length ? picked : ['none'];
   };
