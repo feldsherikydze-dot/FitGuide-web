@@ -298,33 +298,11 @@ function baseDayTitles(phase: Phase): string[] {
   return phase.days.map(d => d.title);
 }
 
-function dayIndexByTitle(phase: Phase, title: string): number {
-  return phase.days.findIndex(d => d.title === title);
-}
-
-/** Порядок круга: сохранённый, дополненный днями программы, которых в нём нет. */
-function dayCycleQueue(state: DayCycleState | null, phase: Phase): string[] {
-  const out: string[] = [];
-  if (state) {
-    for (const t of state.titles) {
-      if (dayIndexByTitle(phase, t) >= 0 && !out.includes(t)) out.push(t);
-    }
-  }
-  for (const t of baseDayTitles(phase)) if (!out.includes(t)) out.push(t);
-  return out;
-}
-
-/** Начало круга, если порядок ещё не записан: последний закрытый круг по обычному порядку. */
-/** Текущий порядок круга: названия дней с учётом ручных перестановок. */
+/** Текущий порядок круга: всегда порядок дней программы. */
 export function dayCycleOrder(sessions: Session[], program: Program | null,
                               phase: Phase | null): string[] {
   if (!program || !phase || !phase.days.length) return [];
-  let state = loadDayCycle(program.id);
-  if (!state) {
-    saveDayCycle(program.id, cycleInitSince(sessions, program.id, phase), baseDayTitles(phase));
-    state = loadDayCycle(program.id);
-  }
-  return dayCycleQueue(state, phase);
+  return baseDayTitles(phase);
 }
 
 function cycleInitSince(sessions: Session[], programId: string, phase: Phase): number {
@@ -355,57 +333,35 @@ export function nextDayIndex(sessions: Session[], program: Program | null, phase
     saveDayCycle(program.id, cycleInitSince(sessions, program.id, phase), baseDayTitles(phase));
     state = loadDayCycle(program.id);
   }
-  const queue = dayCycleQueue(state, phase);
+  const titles = baseDayTitles(phase);
   const since = state?.since ?? 0;
   const done = doneTitles(sessions, program.id, since);
-  if (queue.length && queue.every(t => done.has(t))) {
+  if (titles.length && titles.every(t => done.has(t))) {
     // Круг закрыт — новый начинается с первого дня программы.
     let lastTs = since;
     for (const s of sessions) {
       if (s.programId === program.id && s.ts > lastTs) lastTs = s.ts;
     }
-    saveDayCycle(program.id, lastTs, baseDayTitles(phase));
+    saveDayCycle(program.id, lastTs, titles);
     return 0;
   }
-  for (const t of queue) {
-    if (!done.has(t)) {
-      const idx = dayIndexByTitle(phase, t);
-      if (idx >= 0) return idx;
-    }
+  for (let i = 0; i < titles.length; i++) {
+    if (!done.has(titles[i])) return i;
   }
   return 0;
 }
 
 /**
- * Перестановка дней круга: выбранный день встаёт на место текущего, а пропущенный
- * текущий уходит в конец круга. Выполненные дни не трогаются. Если круг ещё не
- * начат, выбранный день просто становится первым — остальные сохраняют порядок.
+ * Ручной выбор дня больше не переставляет программу: порядок дней задан
+ * программой (дни ног и спины должны чередоваться). Пропущенный день просто
+ * остаётся следующим, а выбранный отмечается выполненным.
  */
 export function shiftDayCycle(sessions: Session[], program: Program | null,
                               phase: Phase | null, chosenTitle: string): void {
   if (!program || !phase) return;
-  const dueIdx = nextDayIndex(sessions, program, phase);
-  if (dueIdx < 0) return;
-  const due = phase.days[dueIdx].title;
-  if (chosenTitle === due) return;
-  const state = loadDayCycle(program.id);
-  if (!state) return;
-  const done = doneTitles(sessions, program.id, state.since);
-  // Уже сделан в этом круге — порядок не трогаем, день просто повторяется.
-  if (done.has(chosenTitle)) return;
-  const queue = dayCycleQueue(state, phase);
-  const out: string[] = [];
-  if (done.size === 0) {
-    out.push(chosenTitle);
-    for (const t of queue) if (t !== chosenTitle) out.push(t);
-  } else {
-    for (const t of queue) {
-      if (t === due) out.push(chosenTitle);
-      else if (t !== chosenTitle) out.push(t);
-    }
-    out.push(due);
+  if (!loadDayCycle(program.id)) {
+    saveDayCycle(program.id, cycleInitSince(sessions, program.id, phase), baseDayTitles(phase));
   }
-  saveDayCycle(program.id, state.since, out);
 }
 
 /** Следующая тренировка: день после последнего выполненного, по кругу. */

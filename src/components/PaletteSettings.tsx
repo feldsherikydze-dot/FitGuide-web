@@ -74,13 +74,23 @@ function ColorWheel({ hue, sat, value, size, onPick }: {
     const ctx = cv.getContext('2d');
     if (!ctx) return;
     const dpr = window.devicePixelRatio || 1;
-    cv.width = size * dpr;
-    cv.height = size * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, size, size);
+    const pxSize = Math.round(size * dpr);
+    cv.width = pxSize;
+    cv.height = pxSize;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, pxSize, pxSize);
+
+    // Круг считаем в офскрин-канвасе size×size и растягиваем на весь канвас:
+    // putImageData не учитывает масштаб (dpr), и на телефоне (dpr 2–3)
+    // пиксели ложились в левый верхний угол маленьким кружком.
+    const off = document.createElement('canvas');
+    off.width = size;
+    off.height = size;
+    const octx = off.getContext('2d');
+    if (!octx) return;
 
     const r = size / 2;
-    const img = ctx.createImageData(size, size);
+    const img = octx.createImageData(size, size);
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const dx = x - r + 0.5;
@@ -97,7 +107,9 @@ function ColorWheel({ hue, sat, value, size, onPick }: {
         img.data[i + 3] = 255;
       }
     }
-    ctx.putImageData(img, 0, 0);
+    octx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(off, 0, 0, pxSize, pxSize);
   }, [size, value]);
 
   const pick = (e: React.PointerEvent<HTMLCanvasElement>) => {

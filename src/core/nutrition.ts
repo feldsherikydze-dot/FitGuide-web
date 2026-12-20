@@ -4,6 +4,7 @@
 // дня сходится с цифрой в поле, а не «сколько получилось из фиксированных блюд».
 
 import { GOALS, goalList } from '../core/goals';
+import { componentsFor, type Ingredient } from './kitchenRecipes';
 
 export interface Dish {
   name: string;
@@ -14,6 +15,8 @@ export interface Dish {
   tag?: string;
   /** Множитель порции: 1 — как в рецепте, 1.3 — порция больше. */
   portion?: number;
+  /** Продукты с весовкой и БЖУ — для раскрытой карточки дня. */
+  components?: Ingredient[];
 }
 
 export interface Meal {
@@ -192,6 +195,14 @@ const scaled = (d: Dish, k: number): Dish => ({
   c: Math.round(d.c * k),
   tag: d.tag,
   portion: Math.round(k * 100) / 100,
+  components: d.components?.map(x => ({
+    name: x.name,
+    grams: Math.round(x.grams * k),
+    kcal: Math.round(x.kcal * k),
+    p: Math.round(x.p * k),
+    f: Math.round(x.f * k),
+    c: Math.round(x.c * k),
+  })),
 });
 
 /**
@@ -303,6 +314,13 @@ export function week(
     day.meals.push({ title: 'Перекус 2', dishes: [pick(sn2, recent, fw, dw, base + d * 2 + 1)] });
     rebalanceProtein(day, targetProtein, targetKcal, [bf, ln, dn, sn1, sn2], dw);
     fitDay(day, targetKcal, sn1, fw, dw, base + d + 40);
+    // Состав блюда — после масштабирования порций, чтобы граммы и БЖУ совпали.
+    for (const meal of day.meals) {
+      meal.dishes = meal.dishes.map(dish => ({
+        ...dish,
+        components: componentsFor(dish.name, dish.kcal, dish.p, dish.f, dish.c),
+      }));
+    }
     out.push(day);
     if (recent.size > 24) recent.clear();
   }
