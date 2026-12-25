@@ -472,10 +472,33 @@ export function WorkoutPage() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  /**
+   * Отдых «между упражнениями» — не свойство слота в программе, а вопрос
+   * «есть ли после этого ещё работа». Пропустил упражнение, дошёл до конца,
+   * вернулся к пропущенному — оно стало последним, отдыха после него нет.
+   * Возвращает индекс ближайшего несделанного или -1.
+   */
+  const nextUnfinished = (from: number, list = session?.items || []): number => {
+    const target = (i: number) => list[i].targetSets || daySlots[i]?.sets || 3;
+    for (let i = from + 1; i < list.length; i++) {
+      if (list[i].sets < target(i)) return i;
+    }
+    for (let i = 0; i < list.length; i++) {
+      if (i !== from && list[i].sets < target(i)) return i;
+    }
+    return -1;
+  };
+  const nextIdx = nextUnfinished(idx);
+  // Отдых между упражнениями: сразу показываем следующее упражнение целиком —
+  // название, поля, чипы (как в Android). После отдыха оно станет текущим.
+  const restingNextEx = restEnd !== null && restKind === 'ex' && nextIdx >= 0;
+  const viewIdx = restingNextEx ? nextIdx : idx;
+
   // ------------------------------------------------------------ данные
-  const curItem = session?.items[idx];
-  const rawSlot: Slot | undefined = day?.slots[idx];
-  const curSlot: Slot | undefined = daySlots[idx];
+  const curItem = session?.items[viewIdx];
+  const actualItem = session?.items[idx];
+  const rawSlot: Slot | undefined = day?.slots[viewIdx];
+  const curSlot: Slot | undefined = daySlots[viewIdx];
   const exercise = exercises.find(e => e.name === curItem?.exercise);
   const exerciseGroup = muscleGroups.find(g => g.id === exercise?.muscleGroup);
   // Кардио: даже без workSec (старая программа или «своя тренировка») идёт
@@ -544,23 +567,9 @@ export function WorkoutPage() {
   // Полоса прогресса всей тренировки: сделано подходов из плана (идея 1).
   const progressFrac = totalSets > 0 ? Math.min(1, completedSets / totalSets) : 0;
 
-  /**
-   * Отдых «между упражнениями» — не свойство слота в программе, а вопрос
-   * «есть ли после этого ещё работа». Пропустил упражнение, дошёл до конца,
-   * вернулся к пропущенному — оно стало последним, отдыха после него нет.
-   * Возвращает индекс ближайшего несделанного или -1.
-   */
-  const nextUnfinished = (from: number, list = session?.items || []): number => {
-    const target = (i: number) => list[i].targetSets || daySlots[i]?.sets || 3;
-    for (let i = from + 1; i < list.length; i++) {
-      if (list[i].sets < target(i)) return i;
-    }
-    for (let i = 0; i < list.length; i++) {
-      if (i !== from && list[i].sets < target(i)) return i;
-    }
-    return -1;
-  };
-  const nextIdx = nextUnfinished(idx);
+  // Факты по подходам текущего упражнения: чипы v2 показывают фактические
+  // повторы×вес каждого завершённого подхода, а не значения из полей.
+  const curSetFacts = (session?.setFacts || []).filter(f => f.exercise === curItem?.exercise);
 
   const elapsed = session && session.startedAt
     ? Math.max(0, Math.floor((Date.now() - session.startedAt) / 1000))
@@ -636,37 +645,39 @@ export function WorkoutPage() {
   // берём MET вида (бег 10 км/ч ≈ 10.5), а не общие 5.0.
   const bodyKg = Math.max(30, profile?.weightKg || 75);
   const kcalPerSec = 5.0 * 3.5 * bodyKg / 200 / 60;
-  const metNow = metOf(exercise?.name, curItem?.speedKmh, curItem?.gradePct, curItem?.resistance);
+  // Калории — по реально текущему упражнению сессии (на отдыхе между
+  // упражнениями на экране уже следующее, но подход был у прошлого).
+  const actualExercise = exercises.find(e => e.name === actualItem?.exercise);
+  const actualCardio = isCardioExercise(actualExercise);
+  const metNow = metOf(actualExercise?.name, actualItem?.speedKmh, actualItem?.gradePct, actualItem?.resistance);
   const cardioKcalPerSec = metNow * 3.5 * bodyKg / 200 / 60;
   const liveSec = restEnd === null ? Math.max(0, (Date.now() - setStartRef.current) / 1000) : 0;
   const kcalWorkout = Math.round((workSecRef.current + liveSec) * kcalPerSec + extraKcalRef.current);
   const kcalExercise = Math.round((exSecRef.current + liveSec) * kcalPerSec);
   // «За подход» у кардио — по MET скорости, иначе подход и сумма тренировки
   // расходились бы в разы.
-  const kcalSet = Math.round(lastSetSecRef.current * (cardio ? cardioKcalPerSec : kcalPerSec));
+  const kcalSet = Math.round(lastSetSecRef.current * (actualCardio ? cardioKcalPerSec : kcalPerSec));
 
   // Превью следующего упражнения — только на последнем подходе текущего,
-  // ровно как nextPreview() в WorkoutActivity.
-  const nextPreview = (doneSets === targetSets - 1 && nextIdx >= 0)
+  // ровно как nextPreview() в WorkoutActivity (на отдыхе между упражнениями
+  // следующее уже показано целиком — превью не нужно).
+  const nextPreview = (!restingNextEx && doneSets === targetSets - 1 && nextIdx >= 0)
     ? `Следующее упражнение: ${lineOf(session!.items[nextIdx], daySlots[nextIdx])}`
     : '';
 
-  // Во время отдыха — что делать дальше (идея 3): следующее упражнение
-  // строкой «название · подходы×повторы · вес» или следующий подход.
-  const restNextLine = restEnd === null
+  // Во время отдыха — что делать дальше (идея 3). Между упражнениями
+  // строка не нужна: следующее упражнение уже показано целиком на экране.
+  // Между подходами — следующий подход.
+  const restNextLine = restEnd === null || restKind === 'ex'
     ? ''
-    : restKind === 'ex'
-      ? (nextIdx >= 0
-          ? `Дальше: ${lineOf(session!.items[nextIdx], daySlots[nextIdx])}`
-          : 'Дальше: завершение тренировки')
-      : `Дальше: подход ${Math.min(doneSets + 1, targetSets)} из ${targetSets}`
-        + (timeMode
-            ? ` · ${workLabel(workTotal)}`
-            : (curItem
-                ? (curItem.weightKg > 0
-                    ? ` · ${fmtKg(curItem.weightKg)} кг × ${curItem.reps}`
-                    : (curItem.reps > 0 ? ` · ${curItem.reps}` : ''))
-                : ''));
+    : `Дальше: подход ${Math.min(doneSets + 1, targetSets)} из ${targetSets}`
+      + (timeMode
+          ? ` · ${workLabel(workTotal)}`
+          : (curItem
+              ? (curItem.weightKg > 0
+                  ? ` · ${fmtKg(curItem.weightKg)} кг × ${curItem.reps}`
+                  : (curItem.reps > 0 ? ` · ${curItem.reps}` : ''))
+              : ''));
   // Остаток отдыха полосой: ширина = сколько ещё осталось (идея 2).
   const restFrac = restTotal > 0 ? Math.max(0, Math.min(1, restLeft / restTotal)) : 0;
 
@@ -696,12 +707,12 @@ export function WorkoutPage() {
     setSession(prev => {
       if (!prev) return prev;
       const items = [...prev.items];
-      items[idx] = { ...items[idx], ...patch };
+      items[viewIdx] = { ...items[viewIdx], ...patch };
       const next = { ...prev, items };
       coach.updateSession(prev.id, { items });
       return next;
     });
-  }, [coach, idx]);
+  }, [coach, viewIdx]);
 
   /**
    * Минуты кардио — это план, а не заметка: правим слот программы, чтобы
@@ -710,14 +721,14 @@ export function WorkoutPage() {
    */
   const rememberCardioMinutes = useCallback((m: number) => {
     if (!storedProgram || adHoc) return;
-    const slot = day?.slots[idx];
+    const slot = day?.slots[viewIdx];
     if (!slot) return;
     slot.workSec = m * 60;
     slot.reps = `${m} мин`;
     slot.sets = 1;
     savePrograms(programs.map(p => (p.id === storedProgram.id ? storedProgram : p)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storedProgram?.id, adHoc, day, idx, programs, savePrograms]);
+  }, [storedProgram?.id, adHoc, day, viewIdx, programs, savePrograms]);
 
   const startRest = (seconds: number, kind: 'set' | 'ex') => {
     setRestKind(kind);
@@ -735,7 +746,7 @@ export function WorkoutPage() {
     const feels = [...(curItem.setFeels || []), feel];
     const repsList = [...(curItem.setReps || []), repsDone];
     const items = [...session.items];
-    items[idx] = { ...curItem, sets: nextSets, feel, setFeels: feels, setReps: repsList };
+    items[viewIdx] = { ...curItem, sets: nextSets, feel, setFeels: feels, setReps: repsList };
     const activeSec = Math.max(1, Math.round((Date.now() - setStartRef.current) / 1000));
     // План по времени — только если он реально задан в программе (workSec).
     // Раньше здесь подставлялось 40 с, и анализ показывал «план 100%» там,
@@ -835,7 +846,7 @@ export function WorkoutPage() {
 
   const goExercise = (dir: -1 | 1) => {
     if (!session) return;
-    const next = Math.min(session.items.length - 1, Math.max(0, idx + dir));
+    const next = Math.min(session.items.length - 1, Math.max(0, viewIdx + dir));
     setIdx(next);
     setAwaitingFeel(false);
     setPendingReps(null);
@@ -1006,7 +1017,7 @@ export function WorkoutPage() {
       e1rm: oneRm.get(name) || 0,
     });
     const items = [...session.items];
-    items[idx] = {
+    items[viewIdx] = {
       ...curItem,
       exercise: name,
       weightKg: suggested,
@@ -1028,7 +1039,7 @@ export function WorkoutPage() {
     // день снова предлагал прежнее упражнение (как в APK с 1.65).
     if (!adHoc && storedProgram) {
       const groupName = fresh ? (groupNameById()[fresh.muscleGroup] || '') : '';
-      if (replaceSlotIn(storedProgram, week, dayTitle, idx, oldName, name, groupName,
+      if (replaceSlotIn(storedProgram, week, dayTitle, viewIdx, oldName, name, groupName,
         fresh ? toCardio : undefined, program?.goal)) {
         savePrograms(programs.map(p => (p.id === storedProgram.id ? storedProgram : p)));
       }
@@ -1083,7 +1094,7 @@ export function WorkoutPage() {
         <div className="flex-1 min-w-0">
           <div className="text-[18px] font-bold leading-tight" style={{ color: 'var(--p-labels-text)' }}>Тренировка</div>
           <div className="text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
-            Упражнение {idx + 1} из {session.items.length}
+            Упражнение {viewIdx + 1} из {session.items.length}
           </div>
         </div>
         <button onClick={() => setFinishOpen(true)} className="px-3 py-2.5 text-[14px] font-bold"
@@ -1110,8 +1121,8 @@ export function WorkoutPage() {
               </div>
             )}
             <div className="v2-ex-head">
-              <div className="v2-kicker">Упражнение {idx + 1} из {session.items.length}</div>
-              <h2>{curItem.exercise}</h2>
+              <div className="v2-kicker">Упражнение {viewIdx + 1} из {session.items.length}</div>
+              <h2>{session.items[viewIdx].exercise}</h2>
             </div>
             {/* Действия: «Техника · видео» по центру, ниже одной строкой «Заменить» и «Рабочие веса» */}
             <div className="v2-wk-actions">
@@ -1276,25 +1287,29 @@ export function WorkoutPage() {
           )}
         </form>
 
-        {v2 && (
-          <div className="v2-set-chips mt-4">
-            {Array.from({ length: Math.max(1, targetSets) }, (_, i) => {
-              const n = i + 1;
-              const isDone = n <= doneSets;
-              const isActive = n === doneSets + 1 && restEnd === null;
-              return (
-                <span key={n} className={clsx('v2-set-chip', isDone && 'v2-set-chip-done', isActive && 'v2-set-chip-active')}>
-                  {isDone && (
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="m5 12.5 4.5 4.5L19 7.5" />
-                    </svg>
-                  )}
-                  {n}{isDone && !cardio ? ` · ${curItem.reps}×${fmtKg(curItem.weightKg)}` : ''}
-                </span>
-              );
-            })}
-          </div>
-        )}
+        {/* Сделанные подходы: фактические повторы×вес на момент сдачи подхода
+            (как в вид 2.0; в классике — свои fg-set-chip в палитре v1). */}
+        <div className={v2 ? 'v2-set-chips mt-4' : 'fg-set-chips'}>
+          {Array.from({ length: Math.max(1, targetSets) }, (_, i) => {
+            const n = i + 1;
+            const isDone = n <= doneSets;
+            const isActive = n === doneSets + 1 && restEnd === null;
+            const fact = isDone ? curSetFacts[n - 1] : undefined;
+            const repsShown = fact && fact.reps && fact.reps > 0 ? fact.reps : curItem.reps;
+            const weightShown = fact && typeof fact.weightKg === 'number' ? fact.weightKg : curItem.weightKg;
+            const chip = v2 ? 'v2-set-chip' : 'fg-set-chip';
+            return (
+              <span key={n} className={clsx(chip, isDone && `${chip}-done`, isActive && `${chip}-active`)}>
+                {isDone && (
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m5 12.5 4.5 4.5L19 7.5" />
+                  </svg>
+                )}
+                {n}{isDone && !cardio ? ` · ${repsShown}×${fmtKg(weightShown)}` : ''}
+              </span>
+            );
+          })}
+        </div>
 
         {!v2 && (
           <div className="text-center pt-[18px] text-[17px] font-bold" style={{ color: 'var(--color-text-main)' }}>
@@ -1384,10 +1399,12 @@ export function WorkoutPage() {
               aria-valuenow={Math.round(restFrac * 100)}>
               <i style={{ width: `${Math.round(restFrac * 100)}%` }} />
             </div>
-            <div className="text-center mt-2 text-[12px] leading-snug"
-              style={{ color: 'var(--color-text-secondary)' }}>
-              {restNextLine}
-            </div>
+            {restNextLine && (
+              <div className="text-center mt-2 text-[12px] leading-snug"
+                style={{ color: 'var(--color-text-secondary)' }}>
+                {restNextLine}
+              </div>
+            )}
             <button onClick={() => setRestPaused(p => !p)} className="fg-wk-accent w-full mt-1.5">
               {restPaused ? 'Продолжить' : 'Пауза'}
             </button>
@@ -1405,7 +1422,7 @@ export function WorkoutPage() {
         {/* Калории — только когда тренировка уже началась, как shot.started */}
         {started && (
           <div className="text-center mt-2 text-[13px]" style={{ color: 'var(--p-labels-text)' }}>
-            {cardio
+            {actualCardio
               ? `Подходов: ${completedSets} · Минут: ${session.items.reduce((n, it) => n + it.sets * it.reps, 0)} · Всего: ${kcalWorkout} ккал`
               : `Подход: ${kcalSet} ккал · Упражнение: ${kcalExercise} ккал · Тренировка: ${kcalWorkout} ккал`}
           </div>
@@ -1413,10 +1430,10 @@ export function WorkoutPage() {
 
         {/* Переключение упражнений — компактнее (идея 4) */}
         <div className="flex gap-2 mt-2">
-          <button onClick={() => goExercise(-1)} disabled={idx === 0} className="fg-wk-outline fg-wk-outline-sm flex-1 disabled:opacity-40">
+          <button onClick={() => goExercise(-1)} disabled={viewIdx === 0} className="fg-wk-outline fg-wk-outline-sm flex-1 disabled:opacity-40">
             ← Упражнение
           </button>
-          <button onClick={() => goExercise(1)} disabled={idx + 1 >= session.items.length} className="fg-wk-outline fg-wk-outline-sm flex-1 disabled:opacity-40">
+          <button onClick={() => goExercise(1)} disabled={viewIdx + 1 >= session.items.length} className="fg-wk-outline fg-wk-outline-sm flex-1 disabled:opacity-40">
             Упражнение →
           </button>
         </div>

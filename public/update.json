@@ -3,7 +3,7 @@
   "versionName": "1.1.5",
   "apkUrl": "https://feldsherikydze-dot.github.io/FitGuide-web/downloads/FitGuide.apk",
   "force": false,
-  "sha256": "a016874e11df27ea9ab0ec2af0ca3c445399227f1839b4f44f6823e1a209af12",
+  "sha256": "6dd4314a6f7e3ed904f613416c8fd84e85b94207655c1cf00e53293c3a16d367",
   "minSdk": 24,
   "changes": [
     "Вид 2.0: весь интерфейс как в вебе — тренировка, тренер, программы, атлас мышц, питание, профиль, плеер с эквалайзером, библиотека, знакомство с тренером, деталь программы",
