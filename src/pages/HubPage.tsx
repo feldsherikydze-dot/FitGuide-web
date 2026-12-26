@@ -7,7 +7,7 @@
 //   A = #FF005B (розовый контур)   B = #000000 (чёрный фон плиток)
 //   C = #8FFF00 (лайм кругляшки)   D = наследует A
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { useProfileStore, useProgramsStore, useCoachStore } from '../core/store';
@@ -507,7 +507,14 @@ export function HubPage() {
                   <button onClick={() => setWater(addWater(500))} className="v2-pillbtn">+500</button>
                 </div>
               </div>
-              <div className="v2-bar mt-3"><i style={{ width: `${waterPct}%` }} /></div>
+              <div className="v2-bar mt-3">
+                <i
+                  style={{
+                    width: `${waterPct}%`,
+                    ['--bar-t' as string]: String(waterPct / 100),
+                  } as CSSProperties}
+                />
+              </div>
             </div>
           )}
 
