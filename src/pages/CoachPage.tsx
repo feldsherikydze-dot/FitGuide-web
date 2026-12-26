@@ -258,7 +258,9 @@ export function CoachPage() {
 
   // Тело: вес для профиля и «Записать вес».
   const logsAsc = [...bodyLogs].sort((a, b) => a.date - b.date);
-  const curWeight = logsAsc.length ? logsAsc[logsAsc.length - 1].weightKg : (profile?.weightKg || 0);
+  const lastLog = logsAsc.length ? logsAsc[logsAsc.length - 1] : null;
+  const curWeight = lastLog ? lastLog.weightKg : (profile?.weightKg || 0);
+  const weightToday = !!lastLog && dayKey(lastLog.date) === dayKey(now);
 
   // Профиль.
   const profileFacts: string[] = [];
@@ -994,11 +996,12 @@ export function CoachPage() {
             <div className="v2-kicker">План на сегодня</div>
             {plan.kind === 'nocheckin' ? (
               <>
-                <div className="v2-hero-day">{plan.title}</div>
-                {plan.restLine && <p className="v2-muted" style={{ marginTop: 4 }}>{plan.restLine}</p>}
-                <button className="v2-btn-primary" style={{ marginTop: 14 }} onClick={openReadiness}>
-                  {checkin ? 'Изменить самочувствие' : 'Отметить самочувствие'}
-                </button>
+                <div className="v2-hero-day">{next ? next.title : plan.title}</div>
+                <p className="v2-muted" style={{ marginTop: 4 }}>
+                  {weightToday
+                    ? 'Отметь самочувствие — тренер подберёт нагрузку на сегодня.'
+                    : 'Отметь самочувствие и запиши вес — от отметки зависит нагрузка на сегодня.'}
+                </p>
               </>
             ) : plan.kind === 'checkpoint' ? (
               <>
@@ -1086,6 +1089,13 @@ export function CoachPage() {
           <span>Энергия: {energyLabel(checkin.energy)}</span>
         </div>
       )}
+      {curWeight > 0 && (
+        <div className="v2-ready-row">
+          <span>
+            Вес: {fw(curWeight)} кг{lastLog ? (weightToday ? ' · сегодня' : ` · ${fmtDate(lastLog.date)}`) : ''}
+          </span>
+        </div>
+      )}
       {checkin && score <= 4 && (
         <p className="v2-muted" style={{ marginTop: 6 }}>Готовность низкая: веса и подходы снижены, подходов на один меньше.</p>
       )}
@@ -1120,8 +1130,8 @@ export function CoachPage() {
                 {' · '}неделя {week} из {program.weeks}{cycle > 1 ? ` · круг ${cycle}` : ''}
               </div>
             </div>
-            {v2PlanCard}
             {v2ReadinessCard}
+            {v2PlanCard}
             <section className="v2-card">
               <div className="v2-kicker">О программе</div>
               {lastSession
@@ -1675,6 +1685,8 @@ export function CoachPage() {
             </div>
           </div>
 
+          {v2ReadinessCard}
+
           {v2PlanCard}
 
           {watchEnabled && (
@@ -1691,8 +1703,6 @@ export function CoachPage() {
               </div>
             </details>
           )}
-
-          {v2ReadinessCard}
 
           <section className="v2-card">
             <div className="v2-kicker">О программе</div>

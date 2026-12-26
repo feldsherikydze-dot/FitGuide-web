@@ -434,6 +434,12 @@ export function HubPage() {
     const goal = getWaterGoal(profile?.weightKg ?? 0);
     const waterPct = goal > 0 ? Math.min(100, Math.round((water / goal) * 100)) : 0;
     const waterDone = water >= goal;
+    // Вода: слева белая → справа всё синее по мере заполнения, к 100% — максимум синего (как в Android).
+    // Корень: синева набирается заметно уже с первых стаканов.
+    const wt = Math.sqrt(waterPct / 100);
+    const wMix = (to: number[]) =>
+      `rgb(${[255, 255, 255].map((v, i) => Math.round(v + (to[i] - v) * wt)).join(',')})`;
+    const waterTo = wMix([0, 82, 255]);
     const tempText = weather.loading || weather.temp === null
       ? '·'
       : `${weather.temp > 0 ? '+' : ''}${Math.round(weather.temp)}°`;
@@ -507,11 +513,11 @@ export function HubPage() {
                   <button onClick={() => setWater(addWater(500))} className="v2-pillbtn">+500</button>
                 </div>
               </div>
-              <div className="v2-bar mt-3">
+              <div className="v2-bar v2-bar-water mt-3">
                 <i
                   style={{
                     width: `${waterPct}%`,
-                    ['--bar-t' as string]: String(waterPct / 100),
+                    ['--water-to' as string]: waterTo,
                   } as CSSProperties}
                 />
               </div>

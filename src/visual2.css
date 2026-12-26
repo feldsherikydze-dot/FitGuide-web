@@ -568,9 +568,11 @@ html:root[data-visual="v2"] .v2-bar > i {
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, color-mix(in srgb, var(--p-circle) 60%, #000), var(--p-circle));
-  /* Яркость и насыщенность заливки растут с процентом: --bar-t = доля 0..1
-     (ставит страница — вода в хабе). Без переменной — прежний яркий вид. */
-  filter: saturate(calc(0.45 + var(--bar-t, 1) * 0.55)) brightness(calc(0.72 + var(--bar-t, 1) * 0.28));
+}
+/* Вода: слева белая → справа всё синее по мере заполнения, к 100% — максимум
+   синего; правый цвет считает страница (--water-to), как в Android. */
+html:root[data-visual="v2"] .v2-bar-water > i {
+  background: linear-gradient(90deg, #ffffff, var(--water-to, #0052ff));
 }
 html:root[data-visual="v2"] .v2-bar-pink > i {
   background: linear-gradient(90deg, color-mix(in srgb, var(--p-outline) 70%, #000), var(--p-outline));
@@ -1219,6 +1221,9 @@ html:root[data-visual="v2"][data-theme="light"] .fg-coach-btn {
 html:root[data-visual="v2"][data-theme="light"] .v2-bar > i {
   box-shadow: 0 0 10px color-mix(in srgb, var(--p-circle) 45%, transparent);
 }
+html:root[data-visual="v2"][data-theme="light"] .v2-bar-water > i {
+  box-shadow: 0 0 10px rgba(46, 150, 255, 0.45);
+}
 html:root[data-visual="v2"][data-theme="light"] .v2-bar-pink > i {
   box-shadow: 0 0 10px color-mix(in srgb, var(--p-outline) 40%, transparent);
 }
@@ -1293,6 +1298,9 @@ html:root[data-visual="v2"][data-theme="light"] .v2-bar-pink > i {
   }
   html:root[data-visual="v2"]:not([data-theme]) .v2-bar > i {
     box-shadow: 0 0 10px color-mix(in srgb, var(--p-circle) 45%, transparent);
+  }
+  html:root[data-visual="v2"]:not([data-theme]) .v2-bar-water > i {
+    box-shadow: 0 0 10px rgba(46, 150, 255, 0.45);
   }
   html:root[data-visual="v2"]:not([data-theme]) .v2-bar-pink > i {
     box-shadow: 0 0 10px color-mix(in srgb, var(--p-outline) 40%, transparent);
