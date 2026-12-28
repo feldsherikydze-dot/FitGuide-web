@@ -14,7 +14,7 @@ import { createSession, applyFeelProgression, loadFeel, setDelta, readinessScore
 import { sessionToEntry } from '../core/journalSync';
 import { playSignal } from '../core/signal';
 import { cardioDefaults, cardioMinutes, hasSpeed, hasGrade, hasResistance, isCardioExercise, metOf, staticWorkSec, workLabel } from '../core/cardio';
-import { dayChains, dropWeight } from '../core/superset';
+import { dayChains, dropWeight, MAX_DROP_COUNT } from '../core/superset';
 import { VIDEO_SOURCES, videoSearchUrl } from '../core/videoLinks';
 import { equipmentKind } from '../core/equipment';
 import { EquipmentIcon } from '../components/EquipmentIcon';
@@ -931,7 +931,7 @@ export function WorkoutPage() {
       const dropReps = planReps(ds.reps) || Math.max(1, Math.round(repsDone / 2));
       setDropState({
         idx: viewIdx, exercise: curItem.exercise,
-        step: 1, total: Math.max(1, Math.min(2, ds.count)),
+        step: 1, total: Math.max(1, Math.min(MAX_DROP_COUNT, ds.count)),
         dropPct: ds.dropPct, reps: dropReps,
         baseWeight: curItem.weightKg,
         after,

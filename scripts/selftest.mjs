@@ -374,12 +374,33 @@ check('суперсет: разрыв в начале → одиночка и н
   && ch[1].superset !== ch[0].superset);
 // Слот-одиночка с чужим id не считается связкой.
 check('суперсет: одиночка без пары — не связка', ssChains([{ superset: 'x' }, { superset: 'y' }, { superset: 'y' }]).get(0) === undefined);
+// Копия core/superset.ts: потолок сбросов и превью цепочкой (1:1 с вебом/Android).
+const ssMaxDrop = 5;
+function ssPreview(reps, weightKg, d) {
+  if (!d.count) return '';
+  const repNum = (reps.match(/\d+/) || [reps])[0];
+  const fmtW = w => (Math.abs(w - Math.round(w)) < 0.05 ? String(Math.round(w)) : w.toFixed(1));
+  const base = weightKg > 0 ? `${repNum}×${fmtW(weightKg)}` : repNum;
+  const parts = [base];
+  for (let k = 1; k <= Math.min(ssMaxDrop, Math.max(1, d.count)); k++) {
+    const w = weightKg > 0 ? Math.round(weightKg * Math.pow(1 - d.dropPct / 100, k) * 2) / 2 : 0;
+    parts.push(w > 0 ? `${d.reps}×${fmtW(w)}` : d.reps);
+  }
+  return parts.join(' → ') + (weightKg > 0 ? ' кг' : '');
+}
 // Дропсет: −20% от 80 = 64, второй сброс −20% = 51 (округление до 0.5).
 const dropW = (w, pct, step) => Math.round(w * Math.pow(1 - pct / 100, step) * 2) / 2;
 check('дропсет: 80 −20% = 64', dropW(80, 20, 1) === 64);
 check('дропсет: 80 −20% ×2 = 51', dropW(80, 20, 2) === 51);
 check('дропсет: 0 веса — без сброса', dropW(0, 20, 1) === 0);
 check('дропсет: старый слот без dropset', mk(1)[0].dropset === undefined);
+// Степпер сбросов: до MAX_DROP_COUNT, превью — цепочкой любой длины (не режется до 2).
+check('дропсет: максимум сбросов = 5', ssMaxDrop === 5);
+check('дропсет: превью 3 сбросов цепочкой',
+  ssPreview('12', 80, { dropPct: 20, reps: '8', count: 3 }) === '12×80 → 8×64 → 8×51 → 8×41 кг');
+check('дропсет: превью обрезается по максимуму',
+  ssPreview('12', 80, { dropPct: 20, reps: '8', count: 99 }) === '12×80 → 8×64 → 8×51 → 8×41 → 8×33 → 8×26 кг');
+check('дропсет: 4-й сброс 80 −20% = 33', dropW(80, 20, 4) === 33);
 
 console.log(`\n=== ИТОГ: ${pass} OK, ${fail} FAIL ===\n`);
 process.exit(fail > 0 ? 1 : 0);

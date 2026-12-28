@@ -6,6 +6,7 @@
 
 import type { Exercise, Program } from '../data/types';
 import { newId } from './ids';
+import { MAX_DROP_COUNT } from './superset';
 
 export const PROGRAM_FILE_FORMAT = 'fitguide.program';
 export const PROGRAM_FILE_VERSION = 1;
@@ -97,7 +98,7 @@ export function parseProgramFile(
             const d = s?.dropset;
             if (!d || typeof d !== 'object') return {};
             const dropPct = Math.max(0, Math.min(90, num(d.dropPct, 0)));
-            const count = Math.max(0, Math.min(2, num(d.count, 0)));
+            const count = Math.max(0, Math.min(MAX_DROP_COUNT, num(d.count, 0)));
             if (dropPct <= 0 || count <= 0) return {};
             return { dropset: { dropPct, reps: str(d.reps) || '8', count } };
           })(),

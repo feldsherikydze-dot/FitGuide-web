@@ -24,7 +24,7 @@ import { shortExerciseName } from '../core/exercises';
 import { GOALS, GOALS_ALL, GOAL_LABELS, GOAL_DESCRIPTIONS, goalLabel, normalizeGoal, recommendDays } from '../core/goals';
 import { currentWeek, phaseForWeek, plural, removeDayCycle, renameDayCycle, swapDayCycle } from '../core/coach';
 import { focusLabel } from '../core/focus';
-import { dayChains, toggleLink, setChainRest, normalizeChains, dropsetPreview, chainRange } from '../core/superset';
+import { dayChains, toggleLink, setChainRest, normalizeChains, dropsetPreview, chainRange, MAX_DROP_COUNT } from '../core/superset';
 import { downloadProgramFile } from '../core/programFile';
 import { useV2 } from '../core/visual2';
 import type { Program, Phase, Day, Slot } from '../data/types';
@@ -623,7 +623,7 @@ export function ProgramDetailPage() {
         ? {
           dropPct: [10, 20, 30].includes(dropPct) ? dropPct : 20,
           reps: dropReps.trim() || '8',
-          count: Math.max(1, Math.min(2, dropCount || 1)),
+          count: Math.max(1, Math.min(MAX_DROP_COUNT, dropCount || 1)),
         }
         : undefined,
     };
@@ -1410,16 +1410,21 @@ export function ProgramDetailPage() {
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="flex-1 text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>Сбросов</span>
-                    {[1, 2].map(n => (
-                      <button key={n} type="button"
-                        onClick={() => setEditingSlot(s => s ? { ...s, dropCount: n } : null)}
-                        className="w-12 min-h-[36px] rounded-[14px] text-[12px] font-bold active:opacity-80"
-                        style={editingSlot.dropCount === n
-                          ? { background: 'var(--p-circle)', color: 'var(--p-on-circle)' }
-                          : { background: 'transparent', color: 'var(--p-labels-text)', border: '1px solid var(--p-outline)' }}>
-                        {n}
-                      </button>
-                    ))}
+                    <button type="button" aria-label="Меньше сбросов"
+                      onClick={() => setEditingSlot(s => s ? { ...s, dropCount: Math.max(1, s.dropCount - 1) } : null)}
+                      className="w-11 min-h-[36px] rounded-[14px] text-[14px] font-bold active:opacity-80"
+                      style={{ background: 'transparent', color: 'var(--p-labels-text)', border: '1px solid var(--p-outline)' }}>
+                      −
+                    </button>
+                    <span className="w-8 text-center text-[14px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+                      {editingSlot.dropCount}
+                    </span>
+                    <button type="button" aria-label="Больше сбросов"
+                      onClick={() => setEditingSlot(s => s ? { ...s, dropCount: Math.min(MAX_DROP_COUNT, s.dropCount + 1) } : null)}
+                      className="w-11 min-h-[36px] rounded-[14px] text-[14px] font-bold active:opacity-80"
+                      style={{ background: 'transparent', color: 'var(--p-labels-text)', border: '1px solid var(--p-outline)' }}>
+                      +
+                    </button>
                   </div>
                   <div className="text-[12px] font-bold" style={{ color: 'var(--color-text-main)' }}>
                     {dropsetPreview(

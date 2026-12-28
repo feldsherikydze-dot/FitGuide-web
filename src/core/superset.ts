@@ -223,6 +223,12 @@ export function setChainRest<T extends ChainSlot>(slots: T[], index: number, sec
   return slots.map((s, k) => (inChain.has(k) ? { ...s, supersetRest: rest } : s));
 }
 
+/**
+ * Потолок числа сбросов дропсета. Обычно делают 1–3 сброса (чаще два;
+ * тройной/четверной — для продвинутых), 5 — с запасом сверху.
+ */
+export const MAX_DROP_COUNT = 5;
+
 /** Параметры дропсета для показа/расчёта. */
 export interface DropsetPlan {
   dropPct: number;
@@ -250,7 +256,7 @@ export function dropsetPreview(reps: string, weightKg: number, d: DropsetPlan): 
   const repNum = (reps.match(/\d+/) || [reps])[0];
   const base = weightKg > 0 ? `${repNum}×${fmtW(weightKg)}` : repNum;
   const parts = [base];
-  for (let k = 1; k <= Math.min(2, Math.max(1, d.count)); k++) {
+  for (let k = 1; k <= Math.min(MAX_DROP_COUNT, Math.max(1, d.count)); k++) {
     const w = weightKg > 0 ? dropWeight(weightKg, d.dropPct, k) : 0;
     parts.push(w > 0 ? `${d.reps}×${fmtW(w)}` : d.reps);
   }

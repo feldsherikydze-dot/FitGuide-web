@@ -15,7 +15,7 @@ import { newId } from '../core/ids';
 import { useExercises } from '../hooks/useExercises';
 import { cardioDefaults, isCardioExercise, repsHasTime, workLabel } from '../core/cardio';
 import {
-  dayChains, normalizeChains, toggleLink, setChainRest, dropsetPreview, chainRange,
+  dayChains, normalizeChains, toggleLink, setChainRest, dropsetPreview, chainRange, MAX_DROP_COUNT,
   type ChainMember,
 } from '../core/superset';
 import type { Exercise, Program } from '../data/types';
@@ -289,7 +289,7 @@ export function CustomProgramPage() {
               ? {
                 dropPct: [10, 20, 30].includes(dropPct) ? dropPct : 20,
                 reps: dropReps.trim() || '8',
-                count: Math.max(1, Math.min(2, dropCount || 1)),
+                count: Math.max(1, Math.min(MAX_DROP_COUNT, dropCount || 1)),
               }
               : undefined,
           }
@@ -569,13 +569,21 @@ export function CustomProgramPage() {
               </div>
               <div className="mt-2 flex items-center gap-1.5">
                 <span className="flex-1 text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>Сбросов</span>
-                {[1, 2].map(n => (
-                  <button key={n} type="button" onClick={() => set({ dropCount: n })}
-                    className="w-12 min-h-[36px] rounded-[14px] text-[12px] font-bold active:opacity-80"
-                    style={dropCount === n ? chipOn : chipOff}>
-                    {n}
-                  </button>
-                ))}
+                <button type="button" aria-label="Меньше сбросов"
+                  onClick={() => set({ dropCount: Math.max(1, (dropCount || 1) - 1) })}
+                  className="w-11 min-h-[36px] rounded-[14px] text-[14px] font-bold active:opacity-80"
+                  style={chipOff}>
+                  −
+                </button>
+                <span className="w-8 text-center text-[14px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+                  {dropCount}
+                </span>
+                <button type="button" aria-label="Больше сбросов"
+                  onClick={() => set({ dropCount: Math.min(MAX_DROP_COUNT, (dropCount || 1) + 1) })}
+                  className="w-11 min-h-[36px] rounded-[14px] text-[14px] font-bold active:opacity-80"
+                  style={chipOff}>
+                  +
+                </button>
               </div>
               <div className="mt-2 text-[12px] font-bold" style={{ color: 'var(--color-text-main)' }}>
                 {preview}
