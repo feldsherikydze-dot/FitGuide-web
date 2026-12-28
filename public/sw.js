@@ -5,7 +5,7 @@
 // cache.addAll падает целиком, SW не устанавливается, и браузер
 // не считает приложение устанавливаемым (ярлык открывается во вкладке).
 
-const CACHE_NAME = 'fitguide-v2.41';
+const CACHE_NAME = 'fitguide-v2.42';
 
 const STATIC_ASSETS = [
   './',
@@ -35,6 +35,22 @@ self.addEventListener('install', (event) => {
           cache.add(url).catch(err => console.warn('[sw] ne zKeshiрован', url, err))
         )
       );
+      // Бандл (JS/CSS) в STATIC_ASSETS не вписать — у файлов хеш в имени.
+      // Достаём ссылки из уже закешированного index.html: тогда офлайн
+      // работает уже после ПЕРВОГО визита, а не после второго.
+      try {
+        const page = await cache.match('./index.html');
+        if (page) {
+          const html = await page.text();
+          const re = /(?:src|href)="(\.\/assets\/[^"]+)"/g;
+          let m;
+          while ((m = re.exec(html)) !== null) {
+            await cache.add(m[1]).catch(err => console.warn('[sw] ne zKeshiрован', m[1], err));
+          }
+        }
+      } catch (err) {
+        console.warn('[sw] бандл не разобран', err);
+      }
       // ВАЖНО: skipWaiting() НЕ await-им. Он резолвится, когда новый воркер
       // вступит в силу, а это происходит только ПОСЛЕ установки. Если ждать
       // его внутри install — дедлок: install не кончится, пока skipWaiting не
