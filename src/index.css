@@ -391,6 +391,12 @@ img, svg, video, canvas {
   color: var(--p-on-outline);
   font-weight: 700;
 }
+.fg-set-chip-drop {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
 
 /* ---------- Прочее ---------- */
 .fg-divider { height: 1px; background: var(--color-stroke); }

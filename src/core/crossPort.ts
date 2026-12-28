@@ -218,6 +218,8 @@ function convertJournal(g: Record<string, Encoded>): JournalEntry[] {
         kcal: Number(f.kc ?? f.kcal) || 0,
         speedKmh: Number(f.sp ?? f.speedKmh) || 0,
         feel: Number(f.fl ?? f.feel) || 0,
+        // Дроп-подход из Android-бэкапа (новое поле ds): в тоннаж — да, в 1ПМ — нет.
+        ...((f.ds === true || f.dropset === true) ? { dropset: true } : {}),
       }));
     }
     return entry;

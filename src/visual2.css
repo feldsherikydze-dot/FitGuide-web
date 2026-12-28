@@ -784,6 +784,45 @@ html:root[data-visual="v2"] .v2-set-chip-active {
   font-weight: 700;
   box-shadow: 0 6px 18px color-mix(in srgb, var(--p-outline) 32%, transparent);
 }
+html:root[data-visual="v2"] .v2-set-chip-drop {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border-color: var(--v2-hair);
+}
+/* Полоса прогресса суперсета в шапке: A1 1/3 · A2 0/3 · A3 0/3 */
+html:root[data-visual="v2"] .v2-chain-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+html:root[data-visual="v2"] .v2-chain-chip {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--v2-hair);
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+html:root[data-visual="v2"] .v2-chain-chip-done {
+  background: var(--v2-surface-2);
+  border-color: var(--v2-hair);
+  color: var(--color-text-main);
+}
+html:root[data-visual="v2"] .v2-chain-chip-active {
+  background: var(--p-outline);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 700;
+}
 
 /* ---------- 5. Загрузочный экран ---------- */
 html:root[data-visual="v2"] .v2-splash {

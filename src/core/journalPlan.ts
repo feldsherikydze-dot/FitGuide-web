@@ -17,12 +17,14 @@ type PlanFact = {
   reps?: number;
   plannedSec?: number;
   actualSec?: number;
+  dropset?: boolean;
 };
 
 /** null — старая запись без фактов: вызывающий сам решает, что показать. */
 export function planLine(e: { setFacts?: PlanFact[] }, it: PlanItem): string | null {
   const sets = Math.max(1, it.sets || 1);
-  const facts = (e.setFacts || []).filter(f => f.exercise === it.exercise);
+  // Дроп-подходы — отдельные факты: в план-строку рабочих подходов не идут.
+  const facts = (e.setFacts || []).filter(f => f.exercise === it.exercise && !f.dropset);
 
   // Статика: повторов нет. Время берём из любого факта подхода — старые
   // записи могли положить «1 минуту» в reps, это всё равно не кардио.

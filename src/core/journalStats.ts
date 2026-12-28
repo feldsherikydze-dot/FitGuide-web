@@ -48,6 +48,7 @@ export function entryToSession(e: JournalEntry): Session {
       speedKmh: f.speedKmh,
       gradePct: f.gradePct,
       resistance: f.resistance,
+      ...(f.dropset ? { dropset: true } : {}),
     })),
   };
 }
@@ -154,7 +155,8 @@ export function buildRecords(
       const r = ensure(f.exercise);
       r.totalTonnage += w * reps;
       r.totalSets += 1;
-      addBest(r, w, reps, e.date);
+      // Дроп-подход: тоннаж и объём — да, рекорды и 1ПМ — только рабочие подходы.
+      if (!f.dropset) addBest(r, w, reps, e.date);
     }
     for (const it of e.items || []) {
       if (factNames.has(it.exercise)) continue;

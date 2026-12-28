@@ -244,7 +244,8 @@ export function buildReport(
       const out = [...(s.setFacts || [])];
       const counted = new Map<string, number>();
       for (const f of out) {
-        if (!f.exercise) continue;
+        // Дроп-подходы не закрывают план рабочих подходов.
+        if (!f.exercise || f.dropset) continue;
         counted.set(f.exercise, (counted.get(f.exercise) || 0) + 1);
       }
       for (const it of s.items) {
@@ -298,6 +299,33 @@ export function buildReport(
       const planned = Math.max(0, f.plannedSec || 0);
       const reps = Math.max(0, f.reps || 0);
       const weight = Math.max(0, f.weightKg || 0);
+      if (f.dropset) {
+        // Дроп-подход: входит в объём и тоннаж, но не в план, темп, повторы
+        // и самочувствие — сила и графики считаются по рабочим подходам.
+        st.sets++;
+        if (!deload) st.setsNormal++;
+        (deload ? exDeloadWeeks : exWeeks).get(f.exercise)?.add(weekIdx);
+        const dg = groupOf ? groupOf(f.exercise) : null;
+        if (dg) {
+          let ms = r.byMuscle.get(dg);
+          if (!ms) {
+            ms = {
+              group: dg, sets: 0, setsPerWeek: 0, setsPerWeekDeload: 0,
+              deloadWeeks: 0, setsDeload: 0,
+            };
+            r.byMuscle.set(dg, ms);
+            muscleWeeks.set(dg, new Set());
+            muscleDeloadWeeks.set(dg, new Set());
+          }
+          ms.sets++;
+          if (deload) ms.setsDeload++;
+          (deload ? muscleDeloadWeeks : muscleWeeks).get(dg)?.add(weekIdx);
+        }
+        st.tonnage += weight * reps;
+        tonnage.set(f.exercise, (tonnage.get(f.exercise) || 0) + weight * reps);
+        if (w) w.sets++;
+        continue;
+      }
       st.sets++;
       if (!deload) st.setsNormal++;
       (deload ? exDeloadWeeks : exWeeks).get(f.exercise)?.add(weekIdx);

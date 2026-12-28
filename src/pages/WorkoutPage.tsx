@@ -5,7 +5,7 @@
 //   → оценка → факт подхода → сразу таймер отдыха (без промежуточного экрана).
 // Оценка хранится по каждому подходу (setFeels + setFacts) и уходит тренеру.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { ChevronLeft, Play } from 'lucide-react';
@@ -14,6 +14,7 @@ import { createSession, applyFeelProgression, loadFeel, setDelta, readinessScore
 import { sessionToEntry } from '../core/journalSync';
 import { playSignal } from '../core/signal';
 import { cardioDefaults, cardioMinutes, hasSpeed, hasGrade, hasResistance, isCardioExercise, metOf, staticWorkSec, workLabel } from '../core/cardio';
+import { dayChains, dropWeight } from '../core/superset';
 import { VIDEO_SOURCES, videoSearchUrl } from '../core/videoLinks';
 import { equipmentKind } from '../core/equipment';
 import { EquipmentIcon } from '../components/EquipmentIcon';
@@ -252,6 +253,12 @@ function lineOf(it: SessionItem, slot?: Slot): string {
   return s;
 }
 
+/** Что делать после подхода/дропа: отдых, сразу к следующему упражнению или итог. */
+type AfterSet =
+  | { type: 'rest'; sec: number; kind: 'set' | 'ex' }
+  | { type: 'jump'; idx: number }
+  | { type: 'finish' };
+
 export function WorkoutPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -320,6 +327,9 @@ export function WorkoutPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day, exercises, program?.goal]);
 
+  // Суперсеты дня: слот → участник цепочки (A1, A2…) и отдых внутри круга.
+  const chainMap = useMemo(() => dayChains(daySlots), [daySlots]);
+
   const [session, setSession] = useState<Session | null>(null);
   const [idx, setIdx] = useState(0);
   const [, setTick] = useState(0);
@@ -348,6 +358,11 @@ export function WorkoutPage() {
   const [pendingReps, setPendingReps] = useState<number | null>(null);
   // Кардио: обратный отсчёт подхода (WorkoutActivity.renderSetTimer).
   const [timerEnd, setTimerEnd] = useState<number | null>(null);
+  // Дропсет: после рабочего подхода — блок «дроп: 8×64» с «Сделал/Пропустить».
+  const [dropState, setDropState] = useState<{
+    idx: number; exercise: string; step: number; total: number;
+    dropPct: number; reps: number; baseWeight: number; after: AfterSet;
+  } | null>(null);
   const [toast, setToast] = useState('');
   // Скрининг красных флагов: показываем до первой тренировки, один раз.
   const [redOpen, setRedOpen] = useState(() => redFlagsAnswer() === '');
@@ -473,25 +488,46 @@ export function WorkoutPage() {
   }, [toast]);
 
   /**
-   * Отдых «между упражнениями» — не свойство слота в программе, а вопрос
-   * «есть ли после этого ещё работа». Пропустил упражнение, дошёл до конца,
-   * вернулся к пропущенному — оно стало последним, отдыха после него нет.
-   * Возвращает индекс ближайшего несделанного или -1.
+   * Следующее несделанное упражнение. Суперсет идёт кругами: после подхода
+   * A1 — подход A2 и т.д.; после последнего в цепочке — снова первый, у кого
+   * остались подходы. Цепочка закрыта — идём к следующему упражнению дня.
+   * Пропустил упражнение, дошёл до конца, вернулся к пропущенному — оно стало
+   * последним, отдыха после него нет. Возвращает индекс или -1.
    */
   const nextUnfinished = (from: number, list = session?.items || []): number => {
     const target = (i: number) => list[i].targetSets || daySlots[i]?.sets || 3;
+    const open = (i: number) => i >= 0 && i < list.length && list[i].sets < target(i);
+    const me = chainMap.get(from);
+    if (me) {
+      const later = me.chain.find(i => i > from && open(i));
+      if (later != null) return later;
+      const wrap = me.chain.find(i => open(i));
+      if (wrap != null) return wrap;
+      const last = me.chain[me.chain.length - 1];
+      for (let i = last + 1; i < list.length; i++) if (open(i)) return i;
+      for (let i = 0; i < list.length; i++) if (open(i)) return i;
+      return -1;
+    }
     for (let i = from + 1; i < list.length; i++) {
-      if (list[i].sets < target(i)) return i;
+      if (open(i)) return i;
     }
     for (let i = 0; i < list.length; i++) {
-      if (i !== from && list[i].sets < target(i)) return i;
+      if (i !== from && open(i)) return i;
     }
     return -1;
   };
   const nextIdx = nextUnfinished(idx);
+  // Отдых внутри круга суперсета: только что сделали подход упражнения связки,
+  // дальше по кругу — следующее. Экран остаётся на текущем упражнении (видны
+  // его чипы, включая дроп-сбросы), как в Android WorkoutSession.inChainRest.
+  const restChainMe = chainMap.get(idx);
+  const restChainNx = nextIdx >= 0 ? chainMap.get(nextIdx) : undefined;
+  const inChainRest = restEnd !== null && restKind === 'ex'
+    && !!restChainMe && !!restChainNx
+    && restChainMe.key === restChainNx.key && restChainNx.pos > restChainMe.pos;
   // Отдых между упражнениями: сразу показываем следующее упражнение целиком —
   // название, поля, чипы (как в Android). После отдыха оно станет текущим.
-  const restingNextEx = restEnd !== null && restKind === 'ex' && nextIdx >= 0;
+  const restingNextEx = restEnd !== null && restKind === 'ex' && nextIdx >= 0 && !inChainRest;
   const viewIdx = restingNextEx ? nextIdx : idx;
 
   // ------------------------------------------------------------ данные
@@ -569,7 +605,27 @@ export function WorkoutPage() {
 
   // Факты по подходам текущего упражнения: чипы v2 показывают фактические
   // повторы×вес каждого завершённого подхода, а не значения из полей.
-  const curSetFacts = (session?.setFacts || []).filter(f => f.exercise === curItem?.exercise);
+  // Дроп-подходы в чипы рабочих подходов не попадают.
+  const curSetFacts = (session?.setFacts || []).filter(f => f.exercise === curItem?.exercise && !f.dropset);
+  // Дроп-сбросы по номеру рабочего подхода: после чипа «1 · 8×80» — «↳ 6×64».
+  // Считаем в порядке setFacts: рабочий факт открывает подход, дроп-факты
+  // привязываются к нему.
+  const curDropFacts: Record<number, Array<{ reps: number; weightKg: number }>> = {};
+  {
+    let working = 0;
+    for (const f of session?.setFacts || []) {
+      if (f.exercise !== curItem?.exercise) continue;
+      if (f.dropset) {
+        if (working > 0) {
+          (curDropFacts[working] = curDropFacts[working] || []).push({
+            reps: f.reps || 0, weightKg: typeof f.weightKg === 'number' ? f.weightKg : 0,
+          });
+        }
+      } else {
+        working++;
+      }
+    }
+  }
 
   const elapsed = session && session.startedAt
     ? Math.max(0, Math.floor((Date.now() - session.startedAt) / 1000))
@@ -583,7 +639,11 @@ export function WorkoutPage() {
     : false;
   const doneExercises = session ? session.items.filter(it => it.sets > 0).length : 0;
   const tonnage = session
-    ? Math.round(session.items.reduce((n, it) => n + (it.sets > 0 ? it.sets * it.reps * it.weightKg : 0), 0))
+    ? Math.round(
+      session.items.reduce((n, it) => n + (it.sets > 0 ? it.sets * it.reps * it.weightKg : 0), 0)
+      // Дроп-подходы входят в тоннаж тренировки.
+      + (session.setFacts || []).reduce((n, f) => n + (f.dropset ? (f.reps || 0) * (f.weightKg || 0) : 0), 0),
+    )
     : 0;
 
   // Какие группы реально работали: основная — ярко, вторичные — бледно.
@@ -661,23 +721,53 @@ export function WorkoutPage() {
   // Превью следующего упражнения — только на последнем подходе текущего,
   // ровно как nextPreview() в WorkoutActivity (на отдыхе между упражнениями
   // следующее уже показано целиком — превью не нужно).
-  const nextPreview = (!restingNextEx && doneSets === targetSets - 1 && nextIdx >= 0)
+  const nextPreview = (!restingNextEx && doneSets === targetSets - 1 && nextIdx >= 0 && nextIdx !== idx)
     ? `Следующее упражнение: ${lineOf(session!.items[nextIdx], daySlots[nextIdx])}`
     : '';
 
+  // Суперсет: шапка «Круг 2 из 4 · A1/A2» вместо «Упражнение X из N».
+  const headMember = chainMap.get(viewIdx);
+  const headChainRounds = headMember
+    ? Math.max(...headMember.chain.map(i => session?.items[i]?.targetSets || daySlots[i]?.sets || 3))
+    : 0;
+  // Круг — по самому отстающему упражнению связки: на отдыхе внутри круга
+  // экран остаётся на сделанном упражнении, и его sets+1 дал бы лишний круг.
+  const headRound = headMember
+    ? Math.min(headChainRounds,
+      Math.min(...headMember.chain.map(i => session?.items[i]?.sets || 0)) + 1)
+    : 0;
+  const headChainLabels = headMember
+    ? headMember.chain.map(i => chainMap.get(i)?.label || '').filter(Boolean).join('/')
+    : '';
+  const headKicker = headMember
+    ? `Круг ${headRound} из ${headChainRounds} · ${headChainLabels}`
+    : `Упражнение ${viewIdx + 1} из ${session?.items.length || 0}`;
+
   // Во время отдыха — что делать дальше (идея 3). Между упражнениями
   // строка не нужна: следующее упражнение уже показано целиком на экране.
-  // Между подходами — следующий подход.
-  const restNextLine = restEnd === null || restKind === 'ex'
+  // В суперсете — какой значок и подход дальше. Между подходами — следующий подход.
+  const restNextLine = restEnd === null
     ? ''
-    : `Дальше: подход ${Math.min(doneSets + 1, targetSets)} из ${targetSets}`
-      + (timeMode
-          ? ` · ${workLabel(workTotal)}`
-          : (curItem
-              ? (curItem.weightKg > 0
-                  ? ` · ${fmtKg(curItem.weightKg)} кг × ${curItem.reps}`
-                  : (curItem.reps > 0 ? ` · ${curItem.reps}` : ''))
-              : ''));
+    : restKind === 'ex'
+      ? (() => {
+        // Цель отдыха — nextIdx: внутри круга это следующее упражнение связки
+        // (экран при этом остаётся на текущем), после круга — первый должник.
+        const ti = nextIdx >= 0 ? nextIdx : viewIdx;
+        const hm = chainMap.get(ti);
+        if (!hm) return '';
+        const hit = session?.items[ti];
+        const tSets = hit?.targetSets || daySlots[ti]?.sets || 3;
+        const nRound = Math.min(tSets, (hit?.sets || 0) + 1);
+        return `Дальше: ${hm.label} · подход ${nRound} из ${tSets}`;
+      })()
+      : `Дальше: подход ${Math.min(doneSets + 1, targetSets)} из ${targetSets}`
+        + (timeMode
+            ? ` · ${workLabel(workTotal)}`
+            : (curItem
+                ? (curItem.weightKg > 0
+                    ? ` · ${fmtKg(curItem.weightKg)} кг × ${curItem.reps}`
+                    : (curItem.reps > 0 ? ` · ${curItem.reps}` : ''))
+                : ''));
   // Остаток отдыха полосой: ширина = сколько ещё осталось (идея 2).
   const restFrac = restTotal > 0 ? Math.max(0, Math.min(1, restLeft / restTotal)) : 0;
 
@@ -738,6 +828,56 @@ export function WorkoutPage() {
     setStartRef.current = Date.now();
   };
 
+  /** После подхода: отдых какой и куда идти (суперсет идёт кругами). */
+  const planAfterSet = (nxt: number, isLast: boolean): AfterSet => {
+    const me = chainMap.get(idx);
+    if (!me) {
+      // Вне связки: пока подходы упражнения не кончились — отдых между
+      // подходами здесь же, даже если nextUnfinished вернул -1 (одно упражнение
+      // в тренировке или остальные уже закрыты).
+      if (!isLast) return { type: 'rest', sec: parseRest(curSlot?.rest, 90), kind: 'set' };
+      if (nxt < 0) return { type: 'finish' };
+      const restValue = curSlot?.restEx || curSlot?.rest;
+      return { type: 'rest', sec: parseRest(restValue, 90), kind: 'ex' };
+    }
+    if (nxt < 0) return { type: 'finish' };
+    // Только это упражнение осталось открытым в связке (соседи закрыты) —
+    // обычный отдых между его подходами.
+    if (nxt === idx) return { type: 'rest', sec: parseRest(curSlot?.rest, 90), kind: 'set' };
+    const nx = chainMap.get(nxt);
+    if (nx && me.key === nx.key) {
+      if (nx.pos > me.pos) {
+        // Внутри круга суперсета: отдых цепочки; 0 — сразу следующее упражнение.
+        if (me.rest <= 0) return { type: 'jump', idx: nxt };
+        return { type: 'rest', sec: me.rest, kind: 'ex' };
+      }
+      // Круг завершён — отдых между упражнениями (restEx) перед следующим кругом;
+      // отдых внутри круга — supersetRest (строка связки).
+      const restValue = curSlot?.restEx || curSlot?.rest;
+      return { type: 'rest', sec: parseRest(restValue, 90), kind: 'ex' };
+    }
+    // Связка закрыта — переходим к следующему упражнению дня.
+    if (!isLast) return { type: 'rest', sec: parseRest(curSlot?.rest, 90), kind: 'set' };
+    const restValue = curSlot?.restEx || curSlot?.rest;
+    return { type: 'rest', sec: parseRest(restValue, 90), kind: 'ex' };
+  };
+
+  const runAfterSet = (a: AfterSet) => {
+    if (a.type === 'finish') {
+      // Последний подход тренировки — сразу поздравление, как в APK.
+      setFinishOpen(true);
+      return;
+    }
+    if (a.type === 'jump') {
+      setIdx(a.idx);
+      setHintOpen(false);
+      exStartRef.current = Date.now();
+      setStartRef.current = Date.now();
+      return;
+    }
+    startRest(a.sec, a.kind);
+  };
+
   /** Оценка выбрана: пишем факт подхода и сразу уходим в отдых. */
   const onFeel = (feel: 1 | 2 | 3) => {
     if (!session || !curItem || !curSlot || !awaitingFeel) return;
@@ -784,15 +924,48 @@ export function WorkoutPage() {
     setPendingReps(null);
     setStartRef.current = Date.now();
     const isLast = nextSets >= targetSets;
-    // Работа впереди? Тогда отдых между упражнениями, иначе сразу итог.
-    const workLeft = isLast && nextUnfinished(idx, items) >= 0;
-    if (isLast && !workLeft) {
-      // Последний подход тренировки — сразу поздравление, как в APK.
-      setFinishOpen(true);
+    const after = planAfterSet(nextUnfinished(idx, items), isLast);
+    // Дропсет: после рабочего подхода — блок «дроп: 8×64» (Сделал / Пропустить).
+    const ds = curSlot.dropset;
+    if (ds && ds.count > 0 && !cardio && !timeMode) {
+      const dropReps = planReps(ds.reps) || Math.max(1, Math.round(repsDone / 2));
+      setDropState({
+        idx: viewIdx, exercise: curItem.exercise,
+        step: 1, total: Math.max(1, Math.min(2, ds.count)),
+        dropPct: ds.dropPct, reps: dropReps,
+        baseWeight: curItem.weightKg,
+        after,
+      });
       return;
     }
-    const restValue = isLast ? (curSlot.restEx || curSlot.rest) : curSlot.rest;
-    startRest(parseRest(restValue, 90), isLast ? 'ex' : 'set');
+    runAfterSet(after);
+  };
+
+  /** Дроп-подход: «Сделал» (пишем факт с dropset=true) или «Пропустить». */
+  const finishDrop = (record: boolean) => {
+    if (!session || !dropState) return;
+    const st = dropState;
+    if (record) {
+      const w = st.baseWeight > 0 ? dropWeight(st.baseWeight, st.dropPct, st.step) : 0;
+      const facts = [...(session.setFacts || []), {
+        exercise: st.exercise,
+        feel: 2 as const,
+        reps: st.reps,
+        weightKg: w,
+        atMs: Date.now(),
+        dropset: true,
+      }];
+      const next: Session = { ...session, setFacts: facts };
+      setSession(next);
+      coach.updateSession(next.id, { setFacts: facts });
+      if (st.step < st.total) {
+        setDropState({ ...st, step: st.step + 1 });
+        return;
+      }
+    }
+    setDropState(null);
+    setStartRef.current = Date.now();
+    runAfterSet(st.after);
   };
 
   const skipRest = () => {
@@ -1068,6 +1241,12 @@ export function WorkoutPage() {
 
   // Как OneRmStore.effective: только сохранённый 1ПМ, без оценки «на глаз».
   const oneRmValue = oneRm.get(curItem.exercise) || 0;
+  const dropWeightNow = dropState
+    ? (dropState.baseWeight > 0 ? dropWeight(dropState.baseWeight, dropState.dropPct, dropState.step) : 0)
+    : 0;
+  const dropLine = dropState
+    ? `дроп: ${dropState.reps}${dropWeightNow > 0 ? `×${fmtKg(dropWeightNow)} кг` : ''}`
+    : '';
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg)' }}>
@@ -1094,7 +1273,7 @@ export function WorkoutPage() {
         <div className="flex-1 min-w-0">
           <div className="text-[18px] font-bold leading-tight" style={{ color: 'var(--p-labels-text)' }}>Тренировка</div>
           <div className="text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
-            Упражнение {viewIdx + 1} из {session.items.length}
+            {headKicker}
           </div>
         </div>
         <button onClick={() => setFinishOpen(true)} className="px-3 py-2.5 text-[14px] font-bold"
@@ -1121,8 +1300,32 @@ export function WorkoutPage() {
               </div>
             )}
             <div className="v2-ex-head">
-              <div className="v2-kicker">Упражнение {viewIdx + 1} из {session.items.length}</div>
+              <div className="v2-kicker">
+                {headKicker}
+                {headMember && (
+                  <span className="ml-1.5 inline-flex items-center justify-center px-1 rounded-[6px] text-[10px] font-bold align-middle"
+                    style={{ background: 'var(--p-circle)', color: 'var(--p-on-circle)' }}>
+                    {headMember.label}
+                  </span>
+                )}
+              </div>
               <h2>{session.items[viewIdx].exercise}</h2>
+              {headMember && (
+                <div className="v2-chain-strip">
+                  {headMember.chain.map(i => {
+                    const it = session.items[i];
+                    const cm = chainMap.get(i);
+                    if (!it || !cm) return null;
+                    const t = Math.max(1, it.targetSets || daySlots[i]?.sets || 3);
+                    const done = Math.min(it.sets, t);
+                    const chipCls = i === viewIdx ? 'v2-chain-chip v2-chain-chip-active'
+                      : (done >= t ? 'v2-chain-chip v2-chain-chip-done' : 'v2-chain-chip');
+                    return (
+                      <span key={i} className={chipCls}>{cm.label} {done}/{t}</span>
+                    );
+                  })}
+                </div>
+              )}
             </div>
             {/* Действия: «Техника · видео» по центру, ниже одной строкой «Заменить» и «Рабочие веса» */}
             <div className="v2-wk-actions">
@@ -1298,15 +1501,23 @@ export function WorkoutPage() {
             const repsShown = fact && fact.reps && fact.reps > 0 ? fact.reps : curItem.reps;
             const weightShown = fact && typeof fact.weightKg === 'number' ? fact.weightKg : curItem.weightKg;
             const chip = v2 ? 'v2-set-chip' : 'fg-set-chip';
+            const drops = isDone && !cardio ? (curDropFacts[n] || []) : [];
             return (
-              <span key={n} className={clsx(chip, isDone && `${chip}-done`, isActive && `${chip}-active`)}>
-                {isDone && (
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="m5 12.5 4.5 4.5L19 7.5" />
-                  </svg>
-                )}
-                {n}{isDone && !cardio ? ` · ${repsShown}×${fmtKg(weightShown)}` : ''}
-              </span>
+              <Fragment key={n}>
+                <span className={clsx(chip, isDone && `${chip}-done`, isActive && `${chip}-active`)}>
+                  {isDone && (
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m5 12.5 4.5 4.5L19 7.5" />
+                    </svg>
+                  )}
+                  {n}{isDone && !cardio ? ` · ${repsShown}×${fmtKg(weightShown)}` : ''}
+                </span>
+                {drops.map((d, k) => (
+                  <span key={`d${k}`} className={`${chip} ${chip}-drop`}>
+                    ↳ {d.reps}×{fmtKg(d.weightKg)}
+                  </span>
+                ))}
+              </Fragment>
             );
           })}
         </div>
@@ -1318,7 +1529,7 @@ export function WorkoutPage() {
         )}
 
         {/* Кнопка подхода / оценка */}
-        {!awaitingFeel && restEnd === null && (
+        {!awaitingFeel && restEnd === null && !dropState && (
           <button onClick={onPrimary} className="fg-wk-main mt-3 w-full">
             {mainLabel}
           </button>
@@ -1337,6 +1548,28 @@ export function WorkoutPage() {
               ))}
             </div>
           </>
+        )}
+
+        {/* Дропсет: после рабочего подхода — «дроп: 8×64» и «Сделал / Пропустить» */}
+        {dropState && (
+          <div className={v2 ? 'v2-card mt-4 p-3' : 'mt-4 rounded-xl p-3'}
+            style={v2 ? undefined : { background: 'var(--p-labels)' }}>
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="text-[13px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+                Дропсет{dropState.total > 1 ? ` · сброс ${dropState.step} из ${dropState.total}` : ''}
+              </div>
+              <div className="text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
+                −{dropState.dropPct}%
+              </div>
+            </div>
+            <div className="text-[18px] font-bold mt-1" style={{ color: 'var(--color-text-main)' }}>
+              {dropLine}
+            </div>
+            <div className="flex gap-2 mt-3">
+              <button onClick={() => finishDrop(true)} className="fg-wk-main flex-1">Сделал</button>
+              <button onClick={() => finishDrop(false)} className="fg-wk-outline flex-1">Пропустить</button>
+            </div>
+          </div>
         )}
 
         {/* Кардио: обратный отсчёт подхода вместо счётчика повторов */}

@@ -76,6 +76,8 @@ export function OneRmTab() {
       for (const f of e.setFacts || []) {
         if (!f.exercise) continue;
         covered.add(f.exercise);
+        // 1ПМ — только по рабочим подходам, дроп-подходы не в счёт.
+        if (f.dropset) continue;
         if (f.exercise.toLowerCase() !== name.toLowerCase()) continue;
         const rm = estimateRm(f.weightKg || 0, f.reps || 0);
         if (rm > best) {

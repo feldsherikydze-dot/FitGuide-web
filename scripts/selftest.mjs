@@ -321,5 +321,65 @@ const md = readFileSync(join(root, 'public', 'knowledge.md'), 'utf8');
 const chapters = md.split('\n').filter(l => l.startsWith('## ')).length;
 check('глав в knowledge.md > 80', chapters > 80, `(${chapters})`);
 
+console.log('\n=== СУПЕРСЕТЫ / ДРОПСЕТЫ ===');
+// Мини-порт core/superset.ts (1:1 по смыслу): связки соседних слотов и сброс веса.
+function ssChains(slots) {
+  const out = new Map();
+  let li = 0, i = 0;
+  while (i < slots.length) {
+    const key = (slots[i].superset || '').trim();
+    if (!key) { i++; continue; }
+    let j = i;
+    while (j + 1 < slots.length && (slots[j + 1].superset || '').trim() === key) j++;
+    if (j - i + 1 >= 2) {
+      const chain = []; let rest = 0;
+      for (let k = i; k <= j; k++) { chain.push(k); rest = Math.max(rest, Number(slots[k].supersetRest) || 0); }
+      const letter = String.fromCharCode(65 + li++);
+      chain.forEach((idx, pos) => out.set(idx, { key, letter, pos, size: chain.length, chain, rest, label: letter + (pos + 1) }));
+    }
+    i = j + 1;
+  }
+  return out;
+}
+function ssToggle(slots, i) {
+  if (i < 0 || i + 1 >= slots.length) return slots;
+  const out = slots.map(s => ({ ...s }));
+  const ka = (out[i].superset || '').trim(), kb = (out[i + 1].superset || '').trim();
+  if (ka && ka === kb) {
+    let l = i; while (l - 1 >= 0 && (out[l - 1].superset || '') === ka) l--;
+    let r = i + 1; while (r + 1 < out.length && (out[r + 1].superset || '') === ka) r++;
+    if (i - l + 1 >= 2) { for (let k = l; k <= i; k++) out[k].supersetRest = 0; }
+    else { out[l].superset = undefined; out[l].supersetRest = undefined; }
+    if (r - i >= 2) { const nk = 'sg' + r; for (let k = i + 1; k <= r; k++) out[k].superset = nk; }
+    else { out[i + 1].superset = undefined; out[i + 1].supersetRest = undefined; }
+    return out;
+  }
+  if (ka && !kb) { let l = i; while (l - 1 >= 0 && (out[l - 1].superset || '') === ka) l--; for (let k = l; k <= i + 1; k++) out[k].superset = ka; return out; }
+  if (!ka && kb) { let r = i + 1; while (r + 1 < out.length && (out[r + 1].superset || '') === kb) r++; for (let k = i; k <= r; k++) out[k].superset = kb; return out; }
+  if (ka && kb && ka !== kb) { for (let k = i + 1; k < out.length && (out[k].superset || '') === kb; k++) out[k].superset = ka; return out; }
+  const nk = 'sg' + i;
+  out[i].superset = nk; out[i].supersetRest = 0; out[i + 1].superset = nk; out[i + 1].supersetRest = 0;
+  return out;
+}
+const mk = n => Array.from({ length: n }, (_, k) => ({ exercise: 'E' + k }));
+// Обратная совместимость: старые слоты без полей — цепочек нет.
+check('суперсет: старые слоты без полей — связок нет', ssChains(mk(3)).size === 0);
+let ch = ssToggle(mk(3), 0);
+check('суперсет: связка двух → A1/A2', ssChains(ch).get(0)?.label === 'A1' && ssChains(ch).get(1)?.label === 'A2');
+ch = ssToggle(ch, 1);
+check('суперсет: цепочка трёх → A1/A2/A3', ssChains(ch).get(2)?.label === 'A3' && ssChains(ch).get(2)?.size === 3);
+ch = ssToggle(ch, 0);
+check('суперсет: разрыв в начале → одиночка и новая связка', ssChains(ch).get(0) === undefined
+  && ch[0].superset === undefined && ssChains(ch).get(1)?.label === 'A1' && ssChains(ch).get(2)?.label === 'A2'
+  && ch[1].superset !== ch[0].superset);
+// Слот-одиночка с чужим id не считается связкой.
+check('суперсет: одиночка без пары — не связка', ssChains([{ superset: 'x' }, { superset: 'y' }, { superset: 'y' }]).get(0) === undefined);
+// Дропсет: −20% от 80 = 64, второй сброс −20% = 51 (округление до 0.5).
+const dropW = (w, pct, step) => Math.round(w * Math.pow(1 - pct / 100, step) * 2) / 2;
+check('дропсет: 80 −20% = 64', dropW(80, 20, 1) === 64);
+check('дропсет: 80 −20% ×2 = 51', dropW(80, 20, 2) === 51);
+check('дропсет: 0 веса — без сброса', dropW(0, 20, 1) === 0);
+check('дропсет: старый слот без dropset', mk(1)[0].dropset === undefined);
+
 console.log(`\n=== ИТОГ: ${pass} OK, ${fail} FAIL ===\n`);
 process.exit(fail > 0 ? 1 : 0);

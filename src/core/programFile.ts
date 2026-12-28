@@ -88,6 +88,19 @@ export function parseProgramFile(
           ...(num(s?.startWeight) > 0 ? { startWeight: num(s.startWeight) } : {}),
           ...(str(s?.restEx) ? { restEx: str(s.restEx) } : {}),
           ...(num(s?.workSec) > 0 ? { workSec: num(s.workSec) } : {}),
+          // Суперсет и дропсет (паритет с Program.java): старые файлы без полей читаются как раньше.
+          ...(str(s?.superset) ? {
+            superset: str(s.superset),
+            supersetRest: Math.max(0, num(s?.supersetRest, 0)),
+          } : {}),
+          ...(() => {
+            const d = s?.dropset;
+            if (!d || typeof d !== 'object') return {};
+            const dropPct = Math.max(0, Math.min(90, num(d.dropPct, 0)));
+            const count = Math.max(0, Math.min(2, num(d.count, 0)));
+            if (dropPct <= 0 || count <= 0) return {};
+            return { dropset: { dropPct, reps: str(d.reps) || '8', count } };
+          })(),
         }];
       }),
     })).filter((d: any) => d.title || d.slots.length),

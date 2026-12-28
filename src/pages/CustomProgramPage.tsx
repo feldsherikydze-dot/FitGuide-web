@@ -8,11 +8,16 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type React from 'react';
+import { Link2 } from 'lucide-react';
 import { useProfileStore, useProgramsStore } from '../core/store';
 import { GOALS, normalizeGoal } from '../core/goals';
 import { newId } from '../core/ids';
 import { useExercises } from '../hooks/useExercises';
 import { cardioDefaults, isCardioExercise, repsHasTime, workLabel } from '../core/cardio';
+import {
+  dayChains, normalizeChains, toggleLink, setChainRest, dropsetPreview, chainRange,
+  type ChainMember,
+} from '../core/superset';
 import type { Exercise, Program } from '../data/types';
 import {
   Dialog, DialogAction, ConfirmDialog, Toast,
@@ -68,6 +73,10 @@ interface SlotDraft {
   sets: number;
   startWeight: number;
   workSec: number;
+  /** Суперсет: id цепочки у соседних упражнений дня (см. core/superset.ts). */
+  superset?: string;
+  supersetRest?: number;
+  dropset?: { dropPct: number; reps: string; count: number };
 }
 
 interface DayDraft {
@@ -98,6 +107,13 @@ interface SlotEdit {
   bi: number; di: number; si: number;
   sets: string; reps: string; rest: string; restEx: string;
   weight: string; workSec: string; workOn: boolean;
+  /** Участник суперсета: отдых между упражнениями внутри круга, сек. */
+  inChain: boolean;
+  chainRest: string;
+  dropOn: boolean;
+  dropPct: number;
+  dropReps: string;
+  dropCount: number;
 }
 
 // --- кнопки как MaterialButton после tintOne -----------------------------
@@ -158,6 +174,8 @@ export function CustomProgramPage() {
   const [confirmIdx, setConfirmIdx] = useState<{ bi: number; di?: number; si?: number } | null>(null);
   const [pickFor, setPickFor] = useState<{ bi: number; di: number } | null>(null);
   const [slotEdit, setSlotEdit] = useState<SlotEdit | null>(null);
+  /** Диалог связки: отдых между упражнениями внутри круга (0 — без таймера). */
+  const [chainEdit, setChainEdit] = useState<{ bi: number; di: number; li: number; rest: string } | null>(null);
   const [renameFor, setRenameFor] = useState<{ bi: number; di: number } | null>(null);
   const [renameTitle, setRenameTitle] = useState('');
   const [goalFor, setGoalFor] = useState<number | null>(null);
@@ -209,16 +227,21 @@ export function CustomProgramPage() {
   };
   const removeSlot = (bi: number, di: number, si: number) => setBlocks(list => list.map((b, i) => i === bi
     ? { ...b, days: b.days.map((d, d2) => d2 === di
-      ? { ...d, slots: d.slots.filter((_, s) => s !== si) } : d) }
+      ? { ...d, slots: normalizeChains(d.slots.filter((_, s) => s !== si)) } : d) }
     : b));
   const moveSlot = (bi: number, di: number, si: number, dir: -1 | 1) => {
     const day = getDay(bi, di);
     if (!day || si + dir < 0 || si + dir >= day.slots.length) return;
     setBlocks(list => list.map((b, i) => i === bi
       ? { ...b, days: b.days.map((d, d2) => d2 === di
-        ? { ...d, slots: moveArrayItem(d.slots, si, si + dir) } : d) }
+        ? { ...d, slots: normalizeChains(moveArrayItem(d.slots, si, si + dir)) } : d) }
       : b));
   };
+  // Значок-связка между слотами li и li+1 (суперсет).
+  const toggleLinkAt = (bi: number, di: number, li: number) => setBlocks(list => list.map((b, i) => i === bi
+    ? { ...b, days: b.days.map((d, d2) => d2 === di
+      ? { ...d, slots: toggleLink(d.slots, li) } : d) }
+    : b));
 
   function moveArrayItem<T>(arr: T[], from: number, to: number): T[] {
     const res = [...arr];
@@ -231,25 +254,54 @@ export function CustomProgramPage() {
   const openSlotEdit = (bi: number, di: number, si: number) => {
     const s = getSlot(bi, di, si);
     if (!s) return;
+    const day = getDay(bi, di);
+    const member = day ? dayChains(day.slots).get(si) : undefined;
     setSlotEdit({
       bi, di, si,
       sets: String(s.sets), reps: s.reps, rest: s.rest, restEx: s.restEx,
       weight: s.startWeight > 0 ? trimNum(s.startWeight) : '',
       workSec: s.workSec > 0 ? String(s.workSec) : String(DEFAULT_WORK_SEC),
       workOn: s.workSec > 0,
+      inChain: !!member,
+      chainRest: String(member?.rest ?? s.supersetRest ?? 0),
+      dropOn: !!s.dropset,
+      dropPct: s.dropset?.dropPct ?? 20,
+      dropReps: s.dropset?.reps ?? '',
+      dropCount: s.dropset?.count ?? 1,
     });
   };
 
   const applySlotEdit = () => {
     if (!slotEdit) return;
-    const { bi, di, si, sets, reps, rest, restEx, weight, workSec, workOn } = slotEdit;
+    const {
+      bi, di, si, sets, reps, rest, restEx, weight, workSec, workOn,
+      inChain, chainRest, dropOn, dropPct, dropReps, dropCount,
+    } = slotEdit;
     setBlocks(list => list.map((b, i) => i === bi
-      ? { ...b, days: b.days.map((d, d2) => d2 === di
-        ? { ...d, slots: d.slots.map((s2, s3) => s3 === si
-          ? { ...s2, sets: Math.max(MIN_SETS, Math.min(MAX_SETS, parseInt10(sets))), reps, rest, restEx,
+      ? { ...b, days: b.days.map((d, d2) => {
+        if (d2 !== di) return d;
+        let slots: SlotDraft[] = d.slots.map((s2, s3) => s3 === si
+          ? { ...s2,
+            sets: Math.max(MIN_SETS, Math.min(MAX_SETS, parseInt10(sets))), reps, rest, restEx,
             startWeight: parseNum(weight) || 0,
-            workSec: workOn ? Math.max(1, Math.min(3600, parseInt10(workSec))) : 0 }
-          : s2) } : d) } : b));
+            workSec: workOn ? Math.max(1, Math.min(3600, parseInt10(workSec))) : 0,
+            dropset: dropOn
+              ? {
+                dropPct: [10, 20, 30].includes(dropPct) ? dropPct : 20,
+                reps: dropReps.trim() || '8',
+                count: Math.max(1, Math.min(2, dropCount || 1)),
+              }
+              : undefined,
+          }
+          : s2);
+        // Отдых между упражнениями внутри круга — одинаково на всю цепочку.
+        if (inChain) {
+          const sec = Math.max(0, Math.min(600, parseInt10(chainRest) || 0));
+          slots = setChainRest(slots, si, sec).map(s2 => ({ ...s2, supersetRest: sec }));
+          return { ...d, slots };
+        }
+        return { ...d, slots };
+      }) } : b));
     setSlotEdit(null);
   };
 
@@ -271,11 +323,13 @@ export function CustomProgramPage() {
         scheme: `${sets} подхода × ${reps} повторений · отдых ${rest}`,
         days: b.days.map(d => ({
           title: d.title,
-          slots: d.slots.map(s => ({
+          slots: normalizeChains(d.slots).map(s => ({
             exercise: s.exercise, group: '', reps: s.reps || reps,
             rest: s.rest || rest, restEx: s.restEx,
             sets: s.sets > 0 ? s.sets : sets,
             startWeight: s.startWeight, workSec: s.workSec > 0 ? s.workSec : 0,
+            ...(s.superset ? { superset: s.superset, supersetRest: s.supersetRest || 0 } : {}),
+            ...(s.dropset ? { dropset: { ...s.dropset } } : {}),
           })),
         })),
       };
@@ -300,18 +354,25 @@ export function CustomProgramPage() {
   const exerciseLine = (n: number, s: SlotDraft) => {
     const weightPart = s.startWeight > 0 ? ` · старт ${trimNum(s.startWeight)} кг` : '';
     const workPart = s.workSec > 0 && !repsHasTime(s.reps) ? ` · ${workLabel(s.workSec)}` : '';
-    return `${n}. ${s.exercise} — ${s.sets > 0 ? s.sets : 3}×${s.reps || '8–12'} · отдых ${s.rest || '60–90 сек'}${weightPart}${workPart}`;
+    const dropPart = s.dropset ? ` · дропсет −${s.dropset.dropPct}%` : '';
+    return `${n}. ${s.exercise} — ${s.sets > 0 ? s.sets : 3}×${s.reps || '8–12'} · отдых ${s.rest || '60–90 сек'}${weightPart}${workPart}${dropPart}`;
   };
 
-  const renderSlotRow = (bi: number, di: number, si: number, s: SlotDraft) => {
+  const renderSlotRow = (bi: number, di: number, si: number, s: SlotDraft, member?: ChainMember) => {
     const day = getDay(bi, di);
     return (
       <div key={si} className="flex items-center gap-1 py-1 pl-2 pr-1">
         <MiniBtn disabled={si === 0} onClick={() => moveSlot(bi, di, si, -1)}>▲</MiniBtn>
         <button type="button" onClick={() => openSlotEdit(bi, di, si)}
-          className="flex-1 min-w-0 text-left text-[13px] px-1 py-1"
+          className="flex-1 min-w-0 flex items-center text-left text-[13px] px-1 py-1"
           style={{ color: 'var(--color-text-main)' }}>
-          {exerciseLine(si + 1, s)}
+          {member && (
+            <span className="inline-flex items-center justify-center mr-1.5 px-1 min-w-[22px] rounded-[6px] text-[10px] font-bold flex-shrink-0"
+              style={{ background: 'var(--p-circle)', color: 'var(--p-on-circle)' }}>
+              {member.label}
+            </span>
+          )}
+          <span className="min-w-0">{exerciseLine(member ? member.pos + 1 : si + 1, s)}</span>
         </button>
         <MiniBtn disabled={si === (day?.slots.length || 1) - 1} onClick={() => moveSlot(bi, di, si, 1)}>▼</MiniBtn>
         <MiniBtn size={28} radius={14} fontSize={14}
@@ -320,21 +381,65 @@ export function CustomProgramPage() {
     );
   };
 
-  const renderDay = (bi: number, di: number, d: DayDraft) => (
-    <div key={di} className="px-3 py-2.5">
-      <div className="p-3" style={CARD}>
-        <button type="button" onClick={() => { setRenameFor({ bi, di }); setRenameTitle(d.title); }}
-          className="block w-full text-left text-[14px] font-bold"
-          style={{ color: 'var(--color-text-main)' }}>
-          {d.title}
+  // Строка-связка между соседними упражнениями дня (как buildLinkRow в Android):
+  // «Связать в суперсет» или «Суперсет A1–A2 · отдых внутри круга: N с» + «Разорвать».
+  const renderLinkRow = (bi: number, di: number, li: number, chains: Map<number, ChainMember>) => {
+    const a = chains.get(li);
+    const b = chains.get(li + 1);
+    const linked = !!a && !!b && a.key === b.key;
+    if (!linked) {
+      return (
+        <div key={`l${li}`} className="flex items-center pl-2 pr-1">
+          <button type="button" onClick={() => toggleLinkAt(bi, di, li)}
+            className="ml-2 inline-flex items-center gap-1 rounded-full px-2.5 min-h-[32px] text-[12px] active:opacity-80"
+            style={{ background: 'transparent', color: 'var(--color-text-secondary)', border: '1px solid var(--p-circle)' }}>
+            <Link2 size={12} /> Связать в суперсет
+          </button>
+        </div>
+      );
+    }
+    const restTxt = a && a.rest > 0 ? `${a.rest} с` : 'без таймера';
+    return (
+      <div key={`l${li}`} className="flex items-center gap-1 pl-2 pr-1">
+        <button type="button"
+          onClick={() => setChainEdit({ bi, di, li, rest: String(a?.rest ?? 0) })}
+          className="flex-1 min-w-0 inline-flex items-center gap-1 rounded-[12px] px-2.5 min-h-[32px] text-[12px] font-semibold text-left active:opacity-80"
+          style={{ background: 'var(--p-circle)', color: 'var(--p-on-circle)' }}>
+          <Link2 size={12} className="flex-shrink-0" />
+          <span className="truncate">Суперсет {chainRange(a)} · отдых внутри круга: {restTxt}</span>
         </button>
-        {d.slots.map((s, si) => renderSlotRow(bi, di, si, s))}
-        <AddButton onClick={() => setPickFor({ bi, di })}>+ Упражнение</AddButton>
-        <MiniBtn size={28} radius={14} fontSize={14}
-          onClick={() => { setConfirmKind('day'); setConfirmIdx({ bi, di }); }}>−</MiniBtn>
+        <button type="button" onClick={() => toggleLinkAt(bi, di, li)}
+          className="flex-shrink-0 whitespace-nowrap text-[12px] px-2 py-2 active:opacity-70"
+          style={{ color: 'var(--color-text-secondary)' }}>
+          Разорвать
+        </button>
       </div>
-    </div>
-  );
+    );
+  };
+
+  const renderDay = (bi: number, di: number, d: DayDraft) => {
+    const chains = dayChains(d.slots);
+    return (
+      <div key={di} className="px-3 py-2.5">
+        <div className="p-3" style={CARD}>
+          <button type="button" onClick={() => { setRenameFor({ bi, di }); setRenameTitle(d.title); }}
+            className="block w-full text-left text-[14px] font-bold"
+            style={{ color: 'var(--color-text-main)' }}>
+            {d.title}
+          </button>
+          {d.slots.map((s, si) => (
+            <div key={si}>
+              {renderSlotRow(bi, di, si, s, chains.get(si))}
+              {si < d.slots.length - 1 && renderLinkRow(bi, di, si, chains)}
+            </div>
+          ))}
+          <AddButton onClick={() => setPickFor({ bi, di })}>+ Упражнение</AddButton>
+          <MiniBtn size={28} radius={14} fontSize={14}
+            onClick={() => { setConfirmKind('day'); setConfirmIdx({ bi, di }); }}>−</MiniBtn>
+        </div>
+      </div>
+    );
+  };
 
   const renderBlock = (bi: number, b: BlockDraft) => (
     <div key={bi} className="my-2 p-3" style={CARD}>
@@ -364,8 +469,18 @@ export function CustomProgramPage() {
 
   const slotDialog = () => {
     if (!slotEdit) return null;
-    const { bi, di, si, sets, reps, rest, restEx, weight, workSec, workOn } = slotEdit;
+    const {
+      bi, di, si, sets, reps, rest, restEx, weight, workSec, workOn,
+      inChain, chainRest, dropOn, dropPct, dropReps, dropCount,
+    } = slotEdit;
     const set = (patch: Partial<SlotEdit>) => setSlotEdit(s => s ? { ...s, ...patch } : null);
+    const chipOn: React.CSSProperties = { background: 'var(--p-circle)', color: 'var(--p-on-circle)' };
+    const chipOff: React.CSSProperties = {
+      background: 'transparent', color: 'var(--p-labels-text)', border: '1px solid var(--p-outline)',
+    };
+    const preview = dropOn
+      ? dropsetPreview(reps, parseNum(weight) || 0, { dropPct, reps: dropReps.trim() || '8', count: dropCount })
+      : '';
     return (
       <Dialog title={getSlot(bi, di, si)?.exercise || 'Упражнение'} onClose={() => setSlotEdit(null)}
         actions={
@@ -384,8 +499,28 @@ export function CustomProgramPage() {
           onClick={() => setOptionPick({ field: 'reps', options: REPS_OPTIONS, value: reps })} />
         <OptionRow label="Отдых между подходами" value={rest}
           onClick={() => setOptionPick({ field: 'rest', options: REST_OPTIONS, value: rest })} />
-        <OptionRow label="Отдых между упражнениями" value={restEx || '—'}
+        <OptionRow label={inChain ? 'Отдых между кругами суперсета' : 'Отдых между упражнениями'}
+          value={restEx || '—'}
           onClick={() => setOptionPick({ field: 'restEx', options: REST_OPTIONS, value: restEx })} />
+
+        {inChain && (
+          <div className="mt-3">
+            <div className="text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
+              Отдых внутри круга, сек (0 — без таймера; настраивается и в строке связки)
+            </div>
+            <div className="flex items-center gap-1.5 mt-1.5">
+              {[0, 10, 15, 30].map(sec => (
+                <button key={sec} type="button" onClick={() => set({ chainRest: String(sec) })}
+                  className="flex-1 min-h-[36px] rounded-[14px] text-[12px] font-bold active:opacity-80"
+                  style={parseInt10(chainRest) === sec ? chipOn : chipOff}>
+                  {sec === 0 ? '0' : `${sec} с`}
+                </button>
+              ))}
+            </div>
+            <input value={chainRest} onChange={e => set({ chainRest: e.target.value })} inputMode="numeric"
+              placeholder="Своё значение, сек" className="fg-input mt-1.5" />
+          </div>
+        )}
 
         <div className="mt-3 text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>Стартовый вес, кг</div>
         <input value={weight} onChange={e => set({ weight: e.target.value })} inputMode="decimal"
@@ -404,6 +539,106 @@ export function CustomProgramPage() {
               className="fg-input mt-1" />
           </div>
         )}
+
+        <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--p-outline)' }}>
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" checked={dropOn}
+              onChange={() => set({ dropOn: !dropOn, dropReps: !dropOn && !dropReps ? '6–8' : dropReps })}
+              className="w-4 h-4" style={{ accentColor: 'var(--p-circle)' }} />
+            <span className="text-[13px] font-bold" style={{ color: 'var(--color-text-main)' }}>Дропсет</span>
+          </label>
+          {dropOn && (
+            <div className="mt-2">
+              <div className="text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>Сброс веса</div>
+              <div className="flex items-center gap-1.5 mt-1.5">
+                {[10, 20, 30].map(pct => (
+                  <button key={pct} type="button" onClick={() => set({ dropPct: pct })}
+                    className="flex-1 min-h-[36px] rounded-[14px] text-[12px] font-bold active:opacity-80"
+                    style={dropPct === pct ? chipOn : chipOff}>
+                    −{pct}%
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 flex items-center gap-2">
+                <span className="flex-1 text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
+                  Повторы после сброса
+                </span>
+                <input value={dropReps} onChange={e => set({ dropReps: e.target.value })}
+                  placeholder="6–8" inputMode="numeric" className="fg-input"
+                  style={{ width: 96 }} />
+              </div>
+              <div className="mt-2 flex items-center gap-1.5">
+                <span className="flex-1 text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>Сбросов</span>
+                {[1, 2].map(n => (
+                  <button key={n} type="button" onClick={() => set({ dropCount: n })}
+                    className="w-12 min-h-[36px] rounded-[14px] text-[12px] font-bold active:opacity-80"
+                    style={dropCount === n ? chipOn : chipOff}>
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 text-[12px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+                {preview}
+              </div>
+            </div>
+          )}
+        </div>
+      </Dialog>
+    );
+  };
+
+  const applyChainRest = () => {
+    if (!chainEdit) return;
+    const { bi, di, li, rest } = chainEdit;
+    const sec = Math.max(0, Math.min(600, parseInt10(rest) || 0));
+    setBlocks(list => list.map((b, i) => i === bi
+      ? { ...b, days: b.days.map((d, d2) => d2 === di
+        ? { ...d, slots: setChainRest(d.slots, li, sec) } : d) }
+      : b));
+    setChainEdit(null);
+  };
+
+  const chainDialog = () => {
+    if (!chainEdit) return null;
+    const { bi, di, li, rest } = chainEdit;
+    const day = getDay(bi, di);
+    const member = day ? dayChains(day.slots).get(li) : undefined;
+    const cur = parseInt10(rest);
+    const chipOn: React.CSSProperties = { background: 'var(--p-circle)', color: 'var(--p-on-circle)' };
+    const chipOff: React.CSSProperties = {
+      background: 'transparent', color: 'var(--p-labels-text)', border: '1px solid var(--p-outline)',
+    };
+    return (
+      <Dialog title={`Суперсет ${chainRange(member)}`} onClose={() => setChainEdit(null)}
+        actions={
+          <>
+            <DialogAction onClick={() => setChainEdit(null)}>Отмена</DialogAction>
+            <DialogAction strong onClick={applyChainRest}>ОК</DialogAction>
+          </>
+        }>
+        <div className="pt-1">
+          <div className="text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
+            Упражнения идут по кругу: по подходу каждого за круг. Здесь — отдых внутри
+            круга (0 — без таймера); отдых между кругами — «Отдых между кругами
+            суперсета» в настройках упражнения.
+          </div>
+          <div className="text-[12px] mt-2.5" style={{ color: 'var(--color-text-secondary)' }}>
+            Отдых между упражнениями внутри круга, сек
+          </div>
+          <div className="flex items-center gap-1.5 mt-1.5">
+            {[0, 10, 15, 30].map(sec => (
+              <button key={sec} type="button"
+                onClick={() => setChainEdit(c => c ? { ...c, rest: String(sec) } : null)}
+                className="flex-1 min-h-[36px] rounded-[14px] text-[12px] font-bold active:opacity-80"
+                style={cur === sec ? chipOn : chipOff}>
+                {sec === 0 ? '0' : `${sec} с`}
+              </button>
+            ))}
+          </div>
+          <input value={rest}
+            onChange={e => setChainEdit(c => c ? { ...c, rest: e.target.value } : null)}
+            inputMode="numeric" placeholder="Своё значение, сек" className="fg-input mt-1.5" />
+        </div>
       </Dialog>
     );
   };
@@ -554,6 +789,7 @@ export function CustomProgramPage() {
       </div>
 
       {slotDialog()}
+      {chainDialog()}
       {optionDialog()}
       {goalDialog()}
       {weeksDialog()}

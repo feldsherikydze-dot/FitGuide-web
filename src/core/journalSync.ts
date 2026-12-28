@@ -61,6 +61,7 @@ export function sessionToEntry(
     gradePct: f.gradePct || 0,
     resistance: f.resistance || 0,
     feel: f.feel,
+    ...(f.dropset ? { dropset: true } : {}),
   }));
 
   const duration = durationSec ?? s.durationSec ?? 0;

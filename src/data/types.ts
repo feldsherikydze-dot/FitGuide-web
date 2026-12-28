@@ -75,6 +75,12 @@ export interface Slot {
   startWeight?: number;
   restEx?: string;
   workSec?: number;
+  /** Суперсет: общий id цепочки у соседних слотов дня (2–4 упражнения: A1/A2/A3). */
+  superset?: string;
+  /** Отдых между упражнениями внутри круга суперсета, сек (0 = без таймера). */
+  supersetRest?: number;
+  /** Дропсет после рабочих подходов: сброс веса % и повторы на сброс. */
+  dropset?: { dropPct: number; reps: string; count: number };
 }
 
 export interface Day {
@@ -164,6 +170,8 @@ export interface Session {
     gradePct?: number;
     /** Сопротивление тренажёра 1–10 (0/undefined = не задано). */
     resistance?: number;
+    /** Дроп-подход после рабочего: в тоннаж входит, в e1RM — нет. */
+    dropset?: boolean;
   }>;
 }
 
@@ -383,6 +391,8 @@ export interface JournalSetFact {
   resistance?: number;
   /** Отметка «как зашло»: 0 нет, 1 отказ, 2 в самый раз, 3 легко. */
   feel?: number;
+  /** Дроп-подход (сброс веса после рабочего): в тоннаж входит, в e1RM — нет. */
+  dropset?: boolean;
 }
 
 export interface JournalEntry {

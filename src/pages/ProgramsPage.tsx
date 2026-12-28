@@ -3,13 +3,13 @@
 // Генератор: цели, уровень, направление, тип, дни/недели, периодизация, место.
 // Деталь: разбор плана (PlanAdvisor) — объём по мышцам и подсказки.
 
-import { useState, useMemo } from 'react';
+import { Fragment, useState, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { newId } from '../core/ids';
 import {
   Plus, Trash2, Copy, Dumbbell, Zap, ChevronRight, AlertTriangle,
-  CheckCircle, Lightbulb, Layers, Settings2, X,
+  CheckCircle, Lightbulb, Layers, Settings2, X, Link2,
 } from 'lucide-react';
 import {
   slotColor, contrastOn, withAlpha,
@@ -24,6 +24,7 @@ import { shortExerciseName } from '../core/exercises';
 import { GOALS, GOALS_ALL, GOAL_LABELS, GOAL_DESCRIPTIONS, goalLabel, normalizeGoal, recommendDays } from '../core/goals';
 import { currentWeek, phaseForWeek, plural, removeDayCycle, renameDayCycle, swapDayCycle } from '../core/coach';
 import { focusLabel } from '../core/focus';
+import { dayChains, toggleLink, setChainRest, normalizeChains, dropsetPreview, chainRange } from '../core/superset';
 import { downloadProgramFile } from '../core/programFile';
 import { useV2 } from '../core/visual2';
 import type { Program, Phase, Day, Slot } from '../data/types';
@@ -373,6 +374,7 @@ function slotExtra(slot: Slot): string {
     extra += ` · старт ${w} кг`;
   }
   if ((slot.workSec ?? 0) > 0 && !repsHasTime(slot.reps)) extra += ` · ${workLabel(slot.workSec!)}`;
+  if (slot.dropset && slot.dropset.count > 0) extra += ` · дропсет −${slot.dropset.dropPct}%`;
   if (slot.group && slot.group !== slot.exercise) extra = `${slot.group} · ${extra}`;
   return extra;
 }
@@ -399,7 +401,11 @@ export function ProgramDetailPage() {
     day: Day; slot: Slot;
     sets: string; reps: string; rest: string; restEx: string;
     weight: string; workSec: string; workOn: boolean;
+    inChain: boolean;
+    dropOn: boolean; dropPct: number; dropReps: string; dropCount: number;
   } | null>(null);
+  /** Диалог связки: отдых между упражнениями внутри круга (0 — без таймера). */
+  const [chainEdit, setChainEdit] = useState<{ day: Day; li: number; rest: string } | null>(null);
   const [replacing, setReplacing] = useState<{ day: Day; slot: Slot } | null>(null);
   const [deleting, setDeleting] = useState<{ day: Day; slot: Slot } | null>(null);
   const [deletingDay, setDeletingDay] = useState<Day | null>(null);
@@ -501,6 +507,25 @@ export function ProgramDetailPage() {
     update(next);
   };
 
+  /** Правка слотов одного дня (связки/дропсет/отдых). */
+  const patchDaySlots = (day: Day, fn: (slots: Slot[]) => Slot[]) => {
+    saveProgram({
+      ...program,
+      phases: program.phases.map(ph => (ph === phase
+        ? { ...ph, days: ph.days.map(d => (d === day ? { ...d, slots: fn(d.slots) } : d)) }
+        : ph)),
+    });
+  };
+  const toggleLinkAt = (day: Day, li: number) => {
+    patchDaySlots(day, slots => toggleLink(slots, li));
+  };
+  const applyChainRest = () => {
+    if (!chainEdit) return;
+    const sec = Math.max(0, Math.min(600, parseInt(chainEdit.rest, 10) || 0));
+    patchDaySlots(chainEdit.day, slots => setChainRest(slots, chainEdit.li, sec));
+    setChainEdit(null);
+  };
+
   /** «+ Добавить день»: пустой день в конце фазы, дальше — упражнения из пикера. */
   const addDay = (phase: Phase) => {
     const day: Day = { title: `День ${phase.days.length + 1}`, slots: [] };
@@ -565,6 +590,7 @@ export function ProgramDetailPage() {
 
   /* ---------- правка подхода ---------- */
   const openEditSlot = (day: Day, slot: Slot) => {
+    const member = dayChains(day.slots).get(day.slots.indexOf(slot));
     setEditingSlot({
       day, slot,
       sets: String(slot.sets > 0 ? slot.sets : 3),
@@ -572,11 +598,19 @@ export function ProgramDetailPage() {
       weight: (slot.startWeight ?? 0) > 0 ? String(slot.startWeight) : '',
       workSec: (slot.workSec ?? 0) > 0 ? String(slot.workSec) : '40',
       workOn: (slot.workSec ?? 0) > 0,
+      inChain: !!member,
+      dropOn: !!slot.dropset,
+      dropPct: slot.dropset?.dropPct ?? 20,
+      dropReps: slot.dropset?.reps ?? '',
+      dropCount: slot.dropset?.count ?? 1,
     });
   };
   const applyEditSlot = () => {
     if (!editingSlot) return;
-    const { day, slot, sets, reps, rest, restEx, weight, workSec, workOn } = editingSlot;
+    const {
+      day, slot, sets, reps, rest, restEx, weight, workSec, workOn,
+      dropOn, dropPct, dropReps, dropCount,
+    } = editingSlot;
     const next: Slot = {
       ...slot,
       sets: Math.max(1, Math.min(20, parseInt(sets, 10) || 3)),
@@ -585,6 +619,13 @@ export function ProgramDetailPage() {
       restEx: restEx.trim() || undefined,
       startWeight: parseFloat(weight.replace(',', '.')) || 0,
       workSec: workOn ? Math.max(1, Math.min(3600, parseInt(workSec, 10) || 40)) : 0,
+      dropset: dropOn
+        ? {
+          dropPct: [10, 20, 30].includes(dropPct) ? dropPct : 20,
+          reps: dropReps.trim() || '8',
+          count: Math.max(1, Math.min(2, dropCount || 1)),
+        }
+        : undefined,
     };
     saveProgram({
       ...program,
@@ -647,7 +688,7 @@ export function ProgramDetailPage() {
         return {
           ...ph,
           days: ph.days.map(d => d === day
-            ? { ...d, slots: d.slots.filter(s => s !== slot) }
+            ? { ...d, slots: normalizeChains(d.slots.filter(s => s !== slot)) }
             : d),
         };
       }),
@@ -790,7 +831,7 @@ export function ProgramDetailPage() {
       ...program,
       phases: program.phases.map(ph => {
         if (ph !== phase) return ph;
-        return { ...ph, days: ph.days.map(d => d === day ? { ...d, slots: nextSlots } : d) };
+        return { ...ph, days: ph.days.map(d => d === day ? { ...d, slots: normalizeChains(nextSlots) } : d) };
       }),
     });
   };
@@ -1099,9 +1140,22 @@ export function ProgramDetailPage() {
                   </div>
                 )}
                 <div className="mt-2 space-y-2">
-                  {day.slots.map((slot, si) => (
-                    <div key={si} className="py-1.5">
+                  {day.slots.map((slot, si) => {
+                    const chains = dayChains(day.slots);
+                    const member = chains.get(si);
+                    const nextMember = chains.get(si + 1);
+                    const linkedNext = !!member && !!nextMember && member.key === nextMember.key;
+                    return (
+                    <Fragment key={si}>
+                    <div className="py-1.5">
                       <div className="flex items-center gap-1.5 min-w-0">
+                        {member && (
+                          <span className="inline-flex items-center justify-center px-1 min-w-[22px] rounded-[6px] text-[10px] font-bold flex-shrink-0"
+                            style={{ background: 'var(--p-circle)', color: 'var(--p-on-circle)' }}
+                            title="Суперсет">
+                            {member.label}
+                          </span>
+                        )}
                         {roleBadge(slot.role)}
                         <span className="text-[14px] leading-snug" style={{ color: 'var(--color-text-main)' }}>
                           {shortExerciseName(slot.exercise)}
@@ -1152,7 +1206,44 @@ export function ProgramDetailPage() {
                         </div>
                       )}
                     </div>
-                  ))}
+                    {/* Строка-связка между соседними упражнениями (режим правки):
+                        «Связать в суперсет» / «Суперсет A1–A2 · отдых внутри круга: N с». */}
+                    {editMode && si < day.slots.length - 1 && (linkedNext ? (
+                      <div className="flex items-center gap-1 pl-1 pr-1">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setChainEdit({ day, li: si, rest: String(member?.rest ?? 0) });
+                          }}
+                          className="flex-1 min-w-0 inline-flex items-center gap-1 rounded-[12px] px-2.5 min-h-[30px] text-[12px] font-semibold text-left active:opacity-80"
+                          style={{ background: 'var(--p-circle)', color: 'var(--p-on-circle)' }}>
+                          <Link2 size={12} className="flex-shrink-0" />
+                          <span className="truncate">
+                            Суперсет {chainRange(member)} · отдых внутри круга:{' '}
+                            {member && member.rest > 0 ? `${member.rest} с` : 'без таймера'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); toggleLinkAt(day, si); }}
+                          className="flex-shrink-0 whitespace-nowrap text-[12px] px-2 py-1.5 active:opacity-70"
+                          style={{ color: 'var(--color-text-secondary)' }}>
+                          Разорвать
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); toggleLinkAt(day, si); }}
+                        className="ml-1 inline-flex items-center gap-1 rounded-full px-2.5 min-h-[30px] text-[12px] active:opacity-80"
+                        style={{ background: 'transparent', color: 'var(--color-text-secondary)', border: '1px solid var(--p-circle)' }}>
+                        <Link2 size={12} /> Связать в суперсет
+                      </button>
+                    ))}
+                    </Fragment>
+                  );
+                  })}
                   {editMode && (
                     <div
                       onClick={(e) => { e.stopPropagation(); openAdd(day); }}
@@ -1246,8 +1337,10 @@ export function ProgramDetailPage() {
               </Field>
             </div>
             <div>
-              <div className="text-[11px] mb-1" style={{ color: 'var(--color-text-secondary)' }}>Отдых между упражнениями</div>
-              <Field label="Отдых между упражнениями">
+              <div className="text-[11px] mb-1" style={{ color: 'var(--color-text-secondary)' }}>
+                {editingSlot.inChain ? 'Отдых между кругами суперсета' : 'Отдых между упражнениями'}
+              </div>
+              <Field label={editingSlot.inChain ? 'Отдых между кругами суперсета' : 'Отдых между упражнениями'}>
                 <input className="fg-input" value={editingSlot.restEx} onChange={e => setEditingSlot(s => s ? { ...s, restEx: e.target.value } : null)} placeholder="—" />
               </Field>
             </div>
@@ -1274,9 +1367,118 @@ export function ProgramDetailPage() {
                 </Field>
               </div>
             )}
+            {/* Дропсет: галочка + сброс %, повторы после сброса, число сбросов */}
+            <div className="pt-3" style={{ borderTop: '1px solid var(--p-outline)' }}>
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={editingSlot.dropOn}
+                  onChange={() => setEditingSlot(s => s ? {
+                    ...s,
+                    dropOn: !s.dropOn,
+                    dropReps: !s.dropOn && !s.dropReps ? '6–8' : s.dropReps,
+                  } : null)}
+                  className="w-4 h-4 rounded"
+                  style={{ accentColor: labelsText }}
+                />
+                <span className="text-[13px] font-bold" style={{ color: 'var(--color-text-main)' }}>Дропсет</span>
+              </label>
+              {editingSlot.dropOn && (
+                <div className="mt-2 space-y-2">
+                  <div>
+                    <div className="text-[11px] mb-1" style={{ color: 'var(--color-text-secondary)' }}>Сброс веса</div>
+                    <div className="flex gap-1.5">
+                      {[10, 20, 30].map(pct => (
+                        <button key={pct} type="button"
+                          onClick={() => setEditingSlot(s => s ? { ...s, dropPct: pct } : null)}
+                          className="flex-1 min-h-[36px] rounded-[14px] text-[12px] font-bold active:opacity-80"
+                          style={editingSlot.dropPct === pct
+                            ? { background: 'var(--p-circle)', color: 'var(--p-on-circle)' }
+                            : { background: 'transparent', color: 'var(--p-labels-text)', border: '1px solid var(--p-outline)' }}>
+                          −{pct}%
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="flex-1 text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
+                      Повторы после сброса
+                    </span>
+                    <input className="fg-input" style={{ width: 96 }}
+                      value={editingSlot.dropReps} placeholder="6–8"
+                      onChange={e => setEditingSlot(s => s ? { ...s, dropReps: e.target.value } : null)} />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="flex-1 text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>Сбросов</span>
+                    {[1, 2].map(n => (
+                      <button key={n} type="button"
+                        onClick={() => setEditingSlot(s => s ? { ...s, dropCount: n } : null)}
+                        className="w-12 min-h-[36px] rounded-[14px] text-[12px] font-bold active:opacity-80"
+                        style={editingSlot.dropCount === n
+                          ? { background: 'var(--p-circle)', color: 'var(--p-on-circle)' }
+                          : { background: 'transparent', color: 'var(--p-labels-text)', border: '1px solid var(--p-outline)' }}>
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="text-[12px] font-bold" style={{ color: 'var(--color-text-main)' }}>
+                    {dropsetPreview(
+                      editingSlot.reps,
+                      parseFloat(editingSlot.weight.replace(',', '.')) || 0,
+                      {
+                        dropPct: editingSlot.dropPct,
+                        reps: editingSlot.dropReps.trim() || '8',
+                        count: editingSlot.dropCount,
+                      },
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </Dialog>
       )}
+
+      {/* Диалог связки: отдых между упражнениями внутри круга (0 — без таймера) */}
+      {chainEdit && (() => {
+        const member = dayChains(chainEdit.day.slots).get(chainEdit.li);
+        const cur = parseInt(chainEdit.rest, 10);
+        return (
+          <Dialog title={`Суперсет ${chainRange(member)}`} onClose={() => setChainEdit(null)}
+            actions={
+              <>
+                <DialogAction onClick={() => setChainEdit(null)}>Отмена</DialogAction>
+                <DialogAction strong onClick={applyChainRest}>ОК</DialogAction>
+              </>
+            }>
+            <div className="pt-1">
+              <div className="text-[13px]" style={{ color: 'var(--color-text-secondary)' }}>
+                Упражнения идут по кругу: по подходу каждого за круг. Здесь — отдых внутри
+                круга (0 — без таймера); отдых между кругами — «Отдых между кругами
+                суперсета» в настройках упражнения.
+              </div>
+              <div className="text-[12px] mt-2.5" style={{ color: 'var(--color-text-secondary)' }}>
+                Отдых между упражнениями внутри круга, сек
+              </div>
+              <div className="flex items-center gap-1.5 mt-1.5">
+                {[0, 10, 15, 30].map(sec => (
+                  <button key={sec} type="button"
+                    onClick={() => setChainEdit(c => c ? { ...c, rest: String(sec) } : null)}
+                    className="flex-1 min-h-[36px] rounded-[14px] text-[12px] font-bold active:opacity-80"
+                    style={cur === sec
+                      ? { background: 'var(--p-circle)', color: 'var(--p-on-circle)' }
+                      : { background: 'transparent', color: 'var(--p-labels-text)', border: '1px solid var(--p-outline)' }}>
+                    {sec === 0 ? '0' : `${sec} с`}
+                  </button>
+                ))}
+              </div>
+              <input className="fg-input mt-1.5" inputMode="numeric"
+                value={chainEdit.rest} placeholder="Своё значение, сек"
+                onChange={e => setChainEdit(c => c ? { ...c, rest: e.target.value } : null)} />
+            </div>
+          </Dialog>
+        );
+      })()}
 
       {/* Диалог замены упражнения: альтернативы + список группы, как в APK */}
       {replacing && (

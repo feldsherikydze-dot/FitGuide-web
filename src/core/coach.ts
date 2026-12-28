@@ -68,10 +68,13 @@ export function isMassGoal(goal: string | null | undefined): boolean {
   return !!goal && goal.includes(GOALS.MASS);
 }
 
-/** Тоннаж сессии (вес × повторы × подходы). */
+/** Тоннаж сессии (вес × повторы × подходы) + дроп-подходы. */
 export function tonnage(s: Session): number {
   let t = 0;
   for (const it of s.items) t += it.weightKg * it.reps * it.sets;
+  for (const f of s.setFacts || []) {
+    if (f.dropset) t += (f.weightKg || 0) * (f.reps || 0);
+  }
   return t;
 }
 
